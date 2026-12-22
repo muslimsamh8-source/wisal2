@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "وِصال",
+  "short_name": "وِصال",
+  "description": "مساحة تجمع الناس واللحظات.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f5ff",
+  "theme_color": "#6d4aff",
+  "icons": [
+    {
+      "src": "./wisal-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
