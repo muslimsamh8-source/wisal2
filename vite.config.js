@@ -3,5 +3,5 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  base: '/wisal2/',
+  base: process.env.GITHUB_ACTIONS === 'true' ? '/wisal2/' : '/',
 });
