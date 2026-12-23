@@ -412,3 +412,77 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Wisal glassmorphism button system */
+:root{--glass-border:rgba(255,255,255,.72);--glass-shadow:0 5px 18px rgba(66,48,111,.10)}
+button.btn,button.icon-button,button.action,button.public-profile-actions button,
+button.public-back-btn,button.public-more-btn,.mobile-nav button,
+button.nav-item,.media-editor-tools button,.media-editor>header button,
+.reel-upload-card button,.reel-upload button,.page-panel button,.profile-page button,
+.public-profile-tabs>button,.story-viewer-pro button,.wa-compose button{
+  -webkit-backdrop-filter:blur(14px) saturate(145%);
+  backdrop-filter:blur(14px) saturate(145%);
+}
+button.btn{
+  border:1px solid rgba(255,255,255,.68);
+  box-shadow:var(--glass-shadow);
+}
+button.btn-primary{
+  color:#fff;
+  background:linear-gradient(135deg,rgba(139,116,220,.88),rgba(100,76,185,.91));
+  border:1px solid rgba(255,255,255,.38);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 5px 16px rgba(91,65,161,.19);
+}
+button.btn-primary:hover{
+  background:linear-gradient(135deg,rgba(153,132,229,.94),rgba(108,83,194,.95));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 7px 20px rgba(91,65,161,.22);
+}
+button.btn-outline,.composer-attach,.post-file-preview button,
+.public-profile-actions .public-message-btn,.public-profile-actions .public-following-btn,
+.public-action-icon,.media-editor-tools button,.media-editor>header button{
+  background:rgba(255,255,255,.58);
+  border:1px solid rgba(255,255,255,.88);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 3px 12px rgba(73,58,112,.07);
+  -webkit-backdrop-filter:blur(16px) saturate(155%);
+  backdrop-filter:blur(16px) saturate(155%);
+}
+button.icon-button,button.action{
+  border:1px solid transparent;
+  background:rgba(255,255,255,.34);
+}
+button.icon-button:hover,button.action:hover,.media-editor-tools button.active{
+  background:rgba(239,234,253,.82);
+  border-color:rgba(169,150,223,.36);
+}
+button.nav-item{
+  border:1px solid transparent;
+  background:rgba(255,255,255,.24);
+}
+button.nav-item.active{
+  background:rgba(235,229,252,.78);
+  border-color:rgba(255,255,255,.92);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 3px 12px rgba(83,62,139,.06);
+}
+.mobile-nav button{
+  border-radius:13px;
+  background:transparent;
+}
+.mobile-nav button.active{
+  background:rgba(238,232,252,.64);
+}
+.public-profile-actions .public-follow-btn{
+  background:linear-gradient(135deg,rgba(145,120,225,.91),rgba(102,77,187,.94));
+  border:1px solid rgba(255,255,255,.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 5px 15px rgba(91,65,161,.16);
+}
+button:active{
+  filter:brightness(.98);
+}
+@media(prefers-reduced-transparency:reduce){
+  button.btn,button.icon-button,button.action,button.nav-item,.mobile-nav button,
+  .composer-attach,.public-profile-actions button,.media-editor-tools button{
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+    background-color:#f2effa;
+  }
+}
