@@ -47,10 +47,16 @@ function ReelsView({session,onMessage,onRequireAuth}) {
     const source=URL.createObjectURL(file);
     video.src=source;video.playsInline=true;video.preload='auto';
     let stream;
+    let stopAtEnd;
+    let exportTimer;
     try {
+      // Request playback immediately while the user's Share tap is still active.
+      // Waiting for metadata/seek first can lose the browser's transient user activation.
+      const playback=video.play();
       await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Could not read this video.'))});
       const capture=video.captureStream||video.mozCaptureStream;
       if(!capture||!window.MediaRecorder) throw new Error('Video trimming is not supported in this browser. Try Chrome on Android.');
+      await playback;
       video.currentTime=trimStart;
       await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Could not seek in this video.'))});
       stream=capture.call(video);
@@ -62,16 +68,16 @@ function ReelsView({session,onMessage,onRequireAuth}) {
         recorder.onerror=()=>reject(new Error('Reel export failed. Try a shorter clip.'));
         recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||'video/webm'}));
       });
-      const stopAtEnd=()=>{if(video.currentTime>=trimEnd&&recorder.state==='recording'){video.pause();recorder.stop();}};
+      stopAtEnd=()=>{if(video.currentTime>=trimEnd&&recorder.state==='recording'){video.pause();recorder.stop();}};
       recorder.start(250);
       video.addEventListener('timeupdate',stopAtEnd);
-      await video.play();
-      const blob=await Promise.race([finished,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Reel export took too long. Try a shorter clip.')),180000))]);
-      video.removeEventListener('timeupdate',stopAtEnd);
+      const blob=await Promise.race([finished,new Promise((_,reject)=>{exportTimer=setTimeout(()=>reject(new Error('Reel export took too long. Try a shorter clip.')),180000)})]);
       if(!blob.size) throw new Error('The edited Reel is empty.');
       const baseName=file.name.slice(0,file.name.lastIndexOf('.')>0?file.name.lastIndexOf('.'):file.name.length);
       return new File([blob],baseName+'-trimmed.webm',{type:blob.type||'video/webm'});
     } finally {
+      clearTimeout(exportTimer);
+      if(stopAtEnd) video.removeEventListener('timeupdate',stopAtEnd);
       video.pause();
       stream?.getTracks().forEach(track=>track.stop());
       URL.revokeObjectURL(source);
