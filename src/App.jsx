@@ -18,19 +18,112 @@ function Avatar({name, url, size='md', ring=false}) {
   return <span className={`avatar ${size} ${ring?'ring':''}`}>{url ? <img src={url} alt="" /> : initials(name)}</span>;
 }
 
-function ReelsView({onMessage, session}) {
- const [items,setItems]=useState([]),[file,setFile]=useState(null),[caption,setCaption]=useState(''),[busy,setBusy]=useState(false),[commentFor,setCommentFor]=useState(null),[comment,setComment]=useState('');
- async function load(){const {data,error}=await supabase.from('reels').select('id,user_id,video_url,caption,created_at,profiles(username),reel_likes(user_id),reel_comments(id,content,profiles(username))').order('created_at',{ascending:false}).limit(40);if(error)onMessage(error.message);else setItems(data||[])}
- useEffect(()=>{load()},[]);
- async function publish(e){e.preventDefault();if(!session?.user){onMessage('سجّل الدخول أولاً.');return}if(!file)return;if(!file.type.startsWith('video/')||file.size>200*1024*1024){onMessage('اختر فيديو صالحاً لا يتجاوز 200 ميغابايت.');return}setBusy(true);try{const ext=(file.name.split('.').pop()||'mp4').replace(/[^a-z0-9]/gi,'');const path=session.user.id+'/'+crypto.randomUUID()+'.'+ext;const {error:u}=await supabase.storage.from('reels').upload(path,file,{contentType:file.type});if(u)throw u;const {data:{publicUrl}}=supabase.storage.from('reels').getPublicUrl(path);const {error}=await supabase.from('reels').insert({user_id:session.user.id,video_url:publicUrl,caption:caption.trim()});if(error){await supabase.storage.from('reels').remove([path]);throw error}setFile(null);setCaption('');await load();onMessage('تم نشر الفيديو.')}catch(e){onMessage('تعذر الرفع: '+e.message)}finally{setBusy(false)}}
- async function like(r){if(!session?.user){onMessage('سجّل الدخول للإعجاب.');return}const has=r.reel_likes?.some(x=>x.user_id===session.user.id);const {error}=has?await supabase.from('reel_likes').delete().eq('reel_id',r.id).eq('user_id',session.user.id):await supabase.from('reel_likes').insert({reel_id:r.id,user_id:session.user.id});if(error)onMessage(error.message);else{if(!has&&r.user_id!==session.user.id)await supabase.from('notifications').insert({user_id:r.user_id,actor_id:session.user.id,type:'reel_like',reel_id:r.id});load()}}
- async function commentOn(r){if(!session?.user){onMessage('سجّل الدخول للتعليق.');return}if(!comment.trim())return;const {error}=await supabase.from('reel_comments').insert({reel_id:r.id,user_id:session.user.id,content:comment.trim()});if(error)onMessage(error.message);else{if(r.user_id!==session.user.id)await supabase.from('notifications').insert({user_id:r.user_id,actor_id:session.user.id,type:'reel_comment',reel_id:r.id});setComment('');setCommentFor(null);load()}}
- return <section className="reels-page"><div className="reels-heading"><div><span className="eyebrow">اكتشف الفيديوهات القصيرة</span><h2>Reels ✦</h2></div></div><form className="reel-upload" onSubmit={publish}><strong>انشر فيديو قصيراً</strong><input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e=>setFile(e.target.files?.[0]||null)}/><input value={caption} onChange={e=>setCaption(e.target.value)} placeholder="وصف الفيديو"/><button className="btn btn-primary" disabled={busy||!file}>{busy?'جارٍ الرفع…':'رفع ونشر'}</button><small>MP4 / WebM / MOV — حتى 200 ميغابايت</small></form><div className="reels-feed">{items.map(r=><article className="reel-card" key={r.id}><video src={r.video_url} controls playsInline preload="metadata"/><div className="reel-shade"/><div className="reel-caption"><b>@{r.profiles?.username||'عضو وِصال'}</b><p>{r.caption}</p></div><div className="reel-actions"><button className="reel-action" onClick={()=>like(r)}><Icon name="heart"/><small>{r.reel_likes?.length||0}</small></button><button className="reel-action" onClick={()=>setCommentFor(commentFor===r.id?null:r.id)}><Icon name="comment"/><small>{r.reel_comments?.length||0}</small></button></div>{commentFor===r.id&&<div className="reel-comment-note">{(r.reel_comments||[]).map(x=><p key={x.id}>@{x.profiles?.username}: {x.content}</p>)}<div className="comment-input"><input value={comment} onChange={e=>setComment(e.target.value)} placeholder="تعليق…"/><button type="button" onClick={()=>commentOn(r)}>إرسال</button></div></div>}</article>)}</div>{!items.length&&<p className="empty-state">لا توجد فيديوهات بعد. ابدأ بالنشر!</p>}</section>;
+function ReelsView({session,onMessage,onRequireAuth}) {
+  const [reels,setReels] = useState([]);
+  const [loading,setLoading] = useState(true);
+  const [uploading,setUploading] = useState(false);
+  const [caption,setCaption] = useState('');
+  const [videoFile,setVideoFile] = useState(null);
+  const [commentText,setCommentText] = useState({});
+  const [openComments,setOpenComments] = useState(null);
+  const [busyLike,setBusyLike] = useState({});
+
+  async function loadReels() {
+    setLoading(true);
+    const {data,error} = await supabase.from('reels')
+      .select('id,user_id,video_url,caption,created_at,profiles(username,display_name,avatar_url),reel_likes(user_id),reel_comments(id,content,created_at,profiles(username))')
+      .order('created_at',{ascending:false}).limit(30);
+    if(error) onMessage('تعذّر تحميل الريلز: '+error.message);
+    setReels(data||[]);
+    setLoading(false);
+  }
+
+  useEffect(()=>{loadReels();},[]);
+
+  async function publishReel(e) {
+    e.preventDefault();
+    if(!session?.user){onRequireAuth();return;}
+    if(!videoFile){onMessage('اختر فيديو أولاً.');return;}
+    if(!['video/mp4','video/webm','video/quicktime'].includes(videoFile.type)){onMessage('الصيغ المدعومة: MP4 وWebM وMOV.');return;}
+    if(videoFile.size>200*1024*1024){onMessage('حجم الفيديو أكبر من الحد المسموح (200 ميغابايت).');return;}
+    setUploading(true);
+    const safeName=videoFile.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+    const path=session.user.id+'/'+Date.now()+'-'+safeName;
+    try {
+      const {error:uploadError}=await supabase.storage.from('reels').upload(path,videoFile,{contentType:videoFile.type,upsert:false});
+      if(uploadError) throw uploadError;
+      const {data:{publicUrl}}=supabase.storage.from('reels').getPublicUrl(path);
+      const {error:insertError}=await supabase.from('reels').insert({user_id:session.user.id,video_url:publicUrl,caption:caption.trim()});
+      if(insertError){await supabase.storage.from('reels').remove([path]);throw insertError;}
+      setCaption('');setVideoFile(null);
+      const input=document.getElementById('wisal-reel-file');if(input)input.value='';
+      onMessage('تم نشر الريلز بنجاح.');
+      await loadReels();
+    } catch(error) { onMessage('لم نتمكن من نشر الفيديو: '+(error.message||'خطأ غير معروف')); }
+    finally {setUploading(false);}
+  }
+
+  async function toggleReelLike(reel) {
+    if(!session?.user){onRequireAuth();return;}
+    const liked=reel.reel_likes?.some(item=>item.user_id===session.user.id);
+    setBusyLike(v=>({...v,[reel.id]:true}));
+    const result=liked
+      ? await supabase.from('reel_likes').delete().eq('reel_id',reel.id).eq('user_id',session.user.id)
+      : await supabase.from('reel_likes').insert({reel_id:reel.id,user_id:session.user.id});
+    setBusyLike(v=>({...v,[reel.id]:false}));
+    if(result.error) onMessage('تعذّر تحديث الإعجاب: '+result.error.message);
+    else await loadReels();
+  }
+
+  async function addReelComment(reel) {
+    if(!session?.user){onRequireAuth();return;}
+    const content=(commentText[reel.id]||'').trim();
+    if(!content)return;
+    const {error}=await supabase.from('reel_comments').insert({reel_id:reel.id,user_id:session.user.id,content});
+    if(error) onMessage('تعذّر إرسال التعليق: '+error.message);
+    else {setCommentText(v=>({...v,[reel.id]:''}));await loadReels();}
+  }
+
+  return <section className="reels-page">
+    <div className="reels-heading"><div><span className="eyebrow">فيديوهات المجتمع</span><h2>Reels <span>✦</span></h2></div><span className="demo-pill">ريلز حقيقية</span></div>
+    {session?.user&&<form className="reel-upload-card" onSubmit={publishReel}>
+      <strong>انشر فيديو قصيراً</strong>
+      <input id="wisal-reel-file" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e=>setVideoFile(e.target.files?.[0]||null)}/>
+      <input value={caption} onChange={e=>setCaption(e.target.value)} placeholder="اكتب وصفاً للفيديو (اختياري)" maxLength="500"/>
+      <button className="btn btn-primary" disabled={uploading||!videoFile}>{uploading?'جارٍ رفع الفيديو…':'نشر الريلز'}</button>
+      <small>MP4 أو WebM أو MOV · حتى 200 ميغابايت</small>
+    </form>}
+    {loading?<div className="loading-card"><span className="spinner"/> جارٍ تحميل الريلز…</div>:reels.length===0?<div className="empty-state"><strong>لا توجد فيديوهات بعد</strong><p>كن أول من يشارك فيديو قصيراً في وِصال.</p>{!session?.user&&<button className="btn btn-primary" onClick={onRequireAuth}>سجّل الدخول للمشاركة</button>}</div>:<div className="reels-feed">{reels.map(reel=>{
+      const author=reel.profiles?.display_name||reel.profiles?.username||'عضو وِصال';
+      const liked=reel.reel_likes?.some(item=>item.user_id===session?.user?.id);
+      return <article className="reel-card" key={reel.id}>
+        <video src={reel.video_url} controls playsInline preload="metadata" aria-label="فيديو من مجتمع وِصال"/>
+        <div className="reel-shade"/>
+        <div className="reel-caption"><b>@{reel.profiles?.username||'wisal_member'}</b><p>{reel.caption||' '}</p><small>{timeAgo(reel.created_at)}</small></div>
+        <div className="reel-actions">
+          <button className={liked?'reel-action selected':'reel-action'} disabled={busyLike[reel.id]} onClick={()=>toggleReelLike(reel)}><Icon name="heart"/><small>{reel.reel_likes?.length||0}</small></button>
+          <button className="reel-action" onClick={()=>setOpenComments(openComments===reel.id?null:reel.id)}><Icon name="comment"/><small>{reel.reel_comments?.length||0}</small></button>
+          <button className="reel-action" onClick={async()=>{try{await navigator.clipboard.writeText(reel.video_url);onMessage('تم نسخ رابط الفيديو.')}catch{onMessage('تعذّر نسخ الرابط على هذا المتصفح.')}}}><Icon name="send"/><small>نسخ الرابط</small></button>
+        </div>
+        {openComments===reel.id&&<div className="reel-comments-panel">
+          {(reel.reel_comments||[]).map(comment=><p key={comment.id}><b>@{comment.profiles?.username||'عضو'}</b> {comment.content}</p>)}
+          <div className="comment-input"><input value={commentText[reel.id]||''} onChange={e=>setCommentText(v=>({...v,[reel.id]:e.target.value}))} placeholder="اكتب تعليقاً…"/><button onClick={()=>addReelComment(reel)}>إرسال</button></div>
+        </div>}
+      </article>;
+    })}</div>}
+  </section>;
 }
-function ExploreView({people,term,setTerm,onFollow,onChat}){return <section className="page-panel"><h2>استكشف المجتمع</h2><input className="page-search" value={term} onChange={e=>setTerm(e.target.value)} placeholder="ابحث عن شخص…"/>{people.filter(p=>(p.username||'').includes(term)||(p.display_name||'').includes(term)).map(p=><div className="person-row" key={p.id}><Avatar name={p.display_name||p.username}/><div><b>{p.display_name||p.username}</b><small>@{p.username}</small></div><button onClick={()=>onFollow(p)}>{p.followed?'إلغاء المتابعة':'متابعة'}</button><button onClick={()=>onChat(p)}>رسالة</button></div>)}</section>}
-function NotificationsView({items}){const labels={like:'أعجب بمنشورك',comment:'علّق على منشورك',follow:'بدأ بمتابعتك',reel_like:'أعجب بفيديوك',reel_comment:'علّق على فيديوك'};return <section className="page-panel"><h2>الإشعارات</h2>{items.map(n=><div className="notification-row" key={n.id}><b>{n.actor?.display_name||n.actor?.username||'عضو'}</b> {labels[n.type]||'تفاعل معك'}<small>{timeAgo(n.created_at)}</small></div>)}{!items.length&&<p>لا توجد إشعارات حتى الآن.</p>}</section>}
-function MessagesView({people,conversations,selected,items,draft,setDraft,onSelect,onSend,me}){return <section className="page-panel"><h2>الرسائل</h2>{selected?<><button onClick={()=>onSelect(null)}>← المحادثات</button><h3>{selected.name}</h3><div className="chat-messages">{items.map(m=><div key={m.id} className={m.sender_id===me?'chat-bubble mine':'chat-bubble'}>{m.content}</div>)}</div><form className="chat-compose" onSubmit={onSend}><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="اكتب رسالة…"/><button className="btn btn-primary">إرسال</button></form></>:<>{conversations.map(c=><button className="person-row" key={c.id} onClick={()=>onSelect(c.contact)}>{c.contact?.display_name||c.contact?.username}</button>)}<h3>ابدأ محادثة</h3>{people.map(p=><button className="person-row" key={p.id} onClick={()=>onSelect(p)}>{p.display_name||p.username}</button>)}</>}</section>}
-function ProfileView({draft,setDraft,onSave,busy,email}){return <section className="page-panel"><h2>الملف الشخصي</h2><form className="profile-form" onSubmit={onSave}><label>اسم العرض<input value={draft.display_name} onChange={e=>setDraft(v=>({...v,display_name:e.target.value}))}/></label><label>اسم المستخدم<input value={draft.username} onChange={e=>setDraft(v=>({...v,username:e.target.value}))}/></label><label>نبذة عنك<textarea value={draft.bio} onChange={e=>setDraft(v=>({...v,bio:e.target.value}))}/></label><p>{email}</p><button className="btn btn-primary" disabled={busy}>{busy?'جارٍ الحفظ…':'حفظ التغييرات'}</button></form></section>}
+
+function FeaturePlaceholder({activeNav,onNavigate,session,profile,onRequireAuth}) {
+  const labels={search:['استكشف','قريباً ستظهر هنا المنشورات والحسابات التي يمكنك اكتشافها.'],send:['الرسائل','ستتمكن من بدء المحادثات ومتابعة رسائلك هنا.'],heart:['الإشعارات','ستظهر هنا تنبيهات الإعجابات والتعليقات والمتابعة.'],profile:['ملفك الشخصي','ستتمكن من تعديل بياناتك وصورتك وإدارة منشوراتك هنا.']};
+  const [title,description]=labels[activeNav]||labels.search;
+  return <section className="feature-placeholder">
+    <div className="welcome-orb">و</div><span className="eyebrow">وِصال</span><h2>{title}</h2><p>{description}</p>
+    {activeNav==='profile'&&!session?.user?<button className="btn btn-primary" onClick={onRequireAuth}>تسجيل الدخول</button>:null}
+    {activeNav==='profile'&&session?.user?<div className="profile-preview"><strong>{profile?.display_name||profile?.username||session.user.email}</strong><span>@{profile?.username||'عضو_وصال'}</span></div>:null}
+    <button className="btn btn-outline" onClick={()=>onNavigate('home')}>العودة للرئيسية</button>
+  </section>;
+}
 
 function Icon({name}) {
   const paths = {
@@ -143,7 +236,7 @@ export default function App() {
   }
 
   async function toggleLike(post) {
-    if(post.demo || !session?.user){setAuthOpen(true);return}
+    if(!session?.user){setAuthOpen(true);return}
     const already = post.likes?.some(l=>l.user_id===session.user.id);
     setLiked(v=>({...v,[post.id]:!already}));
     const result = already
@@ -156,7 +249,7 @@ export default function App() {
   async function addComment(post) {
     if(!session?.user){setAuthOpen(true);return}
     const value=(commentText[post.id]||'').trim();
-    if(!value || post.demo) return;
+    if(!value) return;
     const {error}=await supabase.from('comments').insert({post_id:post.id,user_id:session.user.id,content:value});
     if(error) setMessage(error.message);
     else {if(post.user_id!==session.user.id)await supabase.from('notifications').insert({user_id:post.user_id,actor_id:session.user.id,type:'comment',post_id:post.id});setCommentText(v=>({...v,[post.id]:''}));loadPosts();}
@@ -177,7 +270,7 @@ export default function App() {
     <div className="layout">
       <aside className="sidebar">
         <nav>
-          {[['home','الرئيسية'],['reels','Reels'],['search','استكشف'],['send','الرسائل'],['heart','الإشعارات'],['user','الملف الشخصي']].map(([id,label])=><button key={id} className={activeNav===id?'nav-item active':'nav-item'} onClick={()=>{setActiveNav(id);if(id==='user'&&!session)setAuthOpen(true)}}><Icon name={id}/><span>{label}</span>{id==='heart'&&<i className="nav-dot"/>}</button>)}
+          {[['home','الرئيسية'],['reels','Reels'],['search','استكشف'],['send','الرسائل'],['heart','الإشعارات'],['profile','الملف الشخصي']].map(([id,label])=><button key={id} className={activeNav===id?'nav-item active':'nav-item'} onClick={()=>{setActiveNav(id);if(id==='user'&&!session)setAuthOpen(true)}}><Icon name={id==='profile'?'user':id}/><span>{label}</span>{id==='heart'&&<i className="nav-dot"/>}</button>)}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-note"><span className="note-spark">✦</span><strong>مساحتك، حكايتك</strong><p>شارك لحظاتك وابقَ قريباً ممن تحب.</p></div>
@@ -199,7 +292,7 @@ export default function App() {
         </section>
 
         <div className="feed-title"><h2>آخر المنشورات</h2><span>الأحدث من المجتمع</span></div>
-        {loading ? <div className="loading-card"><span className="spinner"/> جارٍ تحميل المنشورات…</div> : postList.map(post=>{
+        {loading ? <div className="loading-card"><span className="spinner"/> جارٍ تحميل المنشورات…</div> : postList.length===0 ? <div className="empty-state"><strong>لا توجد منشورات بعد</strong><p>ابدأ أول منشور في مجتمع وِصال.</p></div> : postList.map(post=>{
           const author=post.profiles?.display_name||post.profiles?.username||'عضو وِصال';
           const isLiked=liked[post.id] ?? post.likes?.some(l=>l.user_id===session?.user?.id);
           return <article className="post-card" key={post.id}>
@@ -208,7 +301,7 @@ export default function App() {
             {post.media_url&&<img className="post-media" src={post.media_url} alt="مرفق المنشور"/>}
             <div className="post-stats"><span>{post.likes?.length||0} إعجاب</span><button onClick={()=>setOpenComments(openComments===post.id?null:post.id)}>{post.comments?.length||0} تعليق</button></div>
             <div className="post-actions"><button className={isLiked?'action liked':'action'} onClick={()=>toggleLike(post)}><Icon name="heart"/><span>{isLiked?'أعجبني':'إعجاب'}</span></button><button className="action" onClick={()=>setOpenComments(openComments===post.id?null:post.id)}><Icon name="comment"/><span>تعليق</span></button><button className="action" onClick={()=>setMessage('مشاركة المنشور ستكون متاحة قريباً.')}><Icon name="send"/><span>مشاركة</span></button><button className="action save" onClick={()=>setMessage('تمت إضافة خيار الحفظ إلى قائمة التطوير.')}><Icon name="bookmark"/></button></div>
-            {openComments===post.id&&<div className="comments-area">{(post.comments||[]).map(c=><p key={c.id}><b>@{c.profiles?.username||'عضو'}</b> {c.content}</p>)}{!post.demo&&<div className="comment-input"><input value={commentText[post.id]||''} onChange={e=>setCommentText(v=>({...v,[post.id]:e.target.value}))} placeholder="اكتب تعليقاً…"/><button onClick={()=>addComment(post)}>إرسال</button></div>}</div>}
+            {openComments===post.id&&<div className="comments-area">{(post.comments||[]).map(c=><p key={c.id}><b>@{c.profiles?.username||'عضو'}</b> {c.content}</p>)}{<div className="comment-input"><input value={commentText[post.id]||''} onChange={e=>setCommentText(v=>({...v,[post.id]:e.target.value}))} placeholder="اكتب تعليقاً…"/><button onClick={()=>addComment(post)}>إرسال</button></div>}</div>}
           </article>
         })}</>}
       </main>
