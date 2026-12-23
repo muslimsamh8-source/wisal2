@@ -52,8 +52,9 @@ function ReelsView({session,onMessage,onRequireAuth}) {
     try {
       // Request playback immediately while the user's Share tap is still active.
       // Waiting for metadata/seek first can lose the browser's transient user activation.
+      const metadataReady=new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Could not read this video.'))});
       const playback=video.play();
-      await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Could not read this video.'))});
+      await metadataReady;
       const capture=video.captureStream||video.mozCaptureStream;
       if(!capture||!window.MediaRecorder) throw new Error('Video trimming is not supported in this browser. Try Chrome on Android.');
       await playback;
