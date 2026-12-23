@@ -130,3 +130,10 @@ body{text-align:left}
 .brand-mark{font-family:Inter,Arial,sans-serif}
 .nav-item,.person-row,.top-search,.profile-chip,.section-heading,.feed-title{text-align:left}
 input,textarea{direction:ltr;text-align:left}
+
+/* Match the reference screen composition */
+.topbar{flex-direction:row-reverse}
+.brand{flex-direction:row-reverse}
+.welcome-row{flex-direction:row-reverse}
+.section-heading{flex-direction:row-reverse}
+.composer-top{flex-direction:row-reverse}
