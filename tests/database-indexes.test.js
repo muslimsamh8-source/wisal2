@@ -46,3 +46,25 @@ test('Wisal AI verifies a real user and enforces a server-only quota', () => {
   assert.match(storyAndAiMigration, /grant execute on function public\.consume_wisal_ai_quota\(uuid, integer\) to service_role/i);
   assert.doesNotMatch(wisalAi, /HF_TOKEN\s*[:=]\s*["']/);
 });
+
+const wisalApp = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+
+test('story signed URLs never outlive the story itself', () => {
+  assert.match(wisalApp, /remainingSeconds=Math\.floor\(\(new Date\(story\.expires_at\)\.getTime\(\)-Date\.now\(\)\)\/1000\)/);
+  assert.match(wisalApp, /createSignedUrl\(story\.media_url,expiresIn\)/);
+  assert.match(wisalApp, /signedStories\.filter\(Boolean\)/);
+});
+
+test('story migration stops if legacy media URLs cannot be converted', () => {
+  assert.match(storyAndAiMigration, /if not exists \(select 1 from storage\.buckets where id = 'stories'\)/i);
+  assert.match(storyAndAiMigration, /where media_url ~\* '\^https\?:\/\/'/i);
+  assert.match(storyAndAiMigration, /refusing to change story records/i);
+});
+
+test('Wisal AI validates bounded requests before charging quota and restricts browser origins', () => {
+  assert.match(wisalAi, /allowedOrigins/);
+  assert.match(wisalAi, /rawBody\.length > 64_000/);
+  assert.match(wisalAi, /auth\.getUser\(bearer\)/);
+  assert.ok(wisalAi.indexOf('if (!Array.isArray(body?.messages))') < wisalAi.indexOf('consume_wisal_ai_quota'));
+  assert.match(wisalAi, /AbortSignal\.timeout\(45000\)/);
+});
