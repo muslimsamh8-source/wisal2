@@ -350,6 +350,7 @@ export default function App() {
   const [chatMessages,setChatMessages]=useState([]);
   const [chatDraft,setChatDraft]=useState('');
   const openingChatsRef=useRef(new Set());
+  const openChatRequestRef=useRef(0);
   const [profileDraft,setProfileDraft]=useState({username:'',display_name:'',bio:''});
   const [savingProfile,setSavingProfile]=useState(false);
   const [avatarUploading,setAvatarUploading]=useState(false);
@@ -409,11 +410,12 @@ export default function App() {
   async function markNotificationsRead(){if(!session?.user?.id)return;const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',session.user.id).is('read_at',null);if(error){setMessage('Could not mark notifications as read: '+error.message);return}await loadNotifications()}
   async function loadConversations(){const {data,error}=await supabase.from('conversations').select('id,user_one,user_two').or('user_one.eq.'+session.user.id+',user_two.eq.'+session.user.id);if(error){setMessage(error.message);return}const rows=data||[],ids=rows.map(x=>x.user_one===session.user.id?x.user_two:x.user_one),conversationIds=rows.map(x=>x.id);const [{data:ps},{data:messages}]=await Promise.all([ids.length?supabase.from('profiles').select('id,username,display_name,avatar_url').in('id',ids):Promise.resolve({data:[]}),conversationIds.length?supabase.from('messages').select('id,conversation_id,content,created_at,sender_id').in('conversation_id',conversationIds).order('created_at',{ascending:false}).limit(200):Promise.resolve({data:[]})]);const latest=new Map();(messages||[]).forEach(m=>{if(!latest.has(m.conversation_id))latest.set(m.conversation_id,m)});setConversations(rows.map(x=>{const last=latest.get(x.id);return {...x,contact:(ps||[]).find(p=>p.id===(x.user_one===session.user.id?x.user_two:x.user_one)),lastMessage:last?.content||'',lastMessageAt:last?.created_at||x.created_at}}).sort((a,b)=>new Date(b.lastMessageAt)-new Date(a.lastMessageAt)))}
   async function openChat(p){
-    if(!p){setSelectedChat(null);setChatMessages([]);return;}
+    if(!p){openChatRequestRef.current++;setSelectedChat(null);setChatMessages([]);return;}
     if(!session?.user){setAuthMode('login');setAuthOpen(true);return;}
     if(!p.id||p.id===session.user.id){setMessage('You cannot message your own account.');return;}
     if(openingChatsRef.current.has(p.id))return;
     openingChatsRef.current.add(p.id);
+    const requestId=++openChatRequestRef.current;
     setActiveNav('send');setMessage('');
     const uid=session.user.id;
     const pairFilter='and(user_one.eq.'+uid+',user_two.eq.'+p.id+'),and(user_one.eq.'+p.id+',user_two.eq.'+uid+')';
@@ -435,10 +437,12 @@ export default function App() {
           conv=recovered[0];
         } else conv=data;
       }
+      if(requestId!==openChatRequestRef.current)return;
       setSelectedChat({...p,conversation_id:conv.id,name:p.display_name||p.username||'Wisal member'});
       const {data,error}=await supabase.from('messages').select('id,sender_id,content,created_at')
         .eq('conversation_id',conv.id).order('created_at',{ascending:true});
       if(error)throw error;
+      if(requestId!==openChatRequestRef.current)return;
       setChatMessages(data||[]);
       await loadConversations();
     } catch(error) {
