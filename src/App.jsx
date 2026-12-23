@@ -27,7 +27,7 @@ function ReelsView({session,onMessage,onRequireAuth}) {
   async function loadReels() {
     setLoading(true);
     const {data,error} = await supabase.from('reels')
-      .select('id,user_id,video_url,caption,created_at,profiles(username,display_name,avatar_url),reel_likes(user_id),reel_comments(id,content,created_at,profiles(username))')
+      .select('id,user_id,video_url,caption,created_at,profiles!reels_user_id_fkey(username,display_name,avatar_url),reel_likes(user_id),reel_comments(id,content,created_at,profiles!reel_comments_user_id_fkey(username))')
       .order('created_at',{ascending:false}).limit(30);
     if(error) onMessage('تعذّر تحميل الريلز: '+error.message);
     setReels(data||[]);
@@ -110,6 +110,20 @@ function ReelsView({session,onMessage,onRequireAuth}) {
   </section>;
 }
 
+function ExploreView({people,term,setTerm,onFollow,onChat}) {
+ return <section className="page-panel"><h2>استكشف المجتمع</h2><input className="page-search" value={term} onChange={e=>setTerm(e.target.value)} placeholder="ابحث عن شخص…"/>{people.filter(p=>(p.username||'').toLowerCase().includes(term.toLowerCase())||(p.display_name||'').toLowerCase().includes(term.toLowerCase())).map(p=><div className="person-row" key={p.id}><Avatar name={p.display_name||p.username} url={p.avatar_url}/><div><b>{p.display_name||p.username}</b><small>@{p.username}</small></div><button onClick={()=>onFollow(p)}>{p.followed?'إلغاء المتابعة':'متابعة'}</button><button onClick={()=>onChat(p)}>رسالة</button></div>)}</section>;
+}
+function NotificationsView({items}) {
+ const labels={like:'أعجب بمنشورك',comment:'علّق على منشورك',follow:'بدأ بمتابعتك',reel_like:'أعجب بفيديوك',reel_comment:'علّق على فيديوك'};
+ return <section className="page-panel"><h2>الإشعارات</h2>{items.map(n=><div className="notification-row" key={n.id}><Avatar name={n.actor?.display_name||n.actor?.username}/><div><b>{n.actor?.display_name||n.actor?.username||'عضو'}</b> {labels[n.type]||'تفاعل معك'}<small>{timeAgo(n.created_at)}</small></div></div>)}{!items.length&&<p className="empty-state">لا توجد إشعارات حتى الآن.</p>}</section>;
+}
+function MessagesView({people,conversations,selected,items,draft,setDraft,onSelect,onSend,me}) {
+ return <section className="page-panel"><h2>الرسائل</h2>{selected?<><button className="back-link" onClick={()=>onSelect(null)}>← المحادثات</button><h3>{selected.name}</h3><div className="chat-messages">{items.map(m=><div key={m.id} className={m.sender_id===me?'chat-bubble mine':'chat-bubble'}>{m.content}</div>)}</div><form className="chat-compose" onSubmit={onSend}><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="اكتب رسالة…"/><button className="btn btn-primary">إرسال</button></form></>:<><h3>محادثاتك</h3>{conversations.map(c=><button className="person-row" key={c.id} onClick={()=>onSelect(c.contact)}>{c.contact?.display_name||c.contact?.username||'محادثة'}</button>)}<h3>ابدأ محادثة جديدة</h3>{people.map(p=><button className="person-row" key={p.id} onClick={()=>onSelect(p)}>{p.display_name||p.username}</button>)}</>}</section>;
+}
+function ProfileView({draft,setDraft,onSave,busy,email}) {
+ return <section className="page-panel"><h2>الملف الشخصي</h2><form className="profile-form" onSubmit={onSave}><label>اسم العرض<input value={draft.display_name} onChange={e=>setDraft(v=>({...v,display_name:e.target.value}))}/></label><label>اسم المستخدم<input value={draft.username} onChange={e=>setDraft(v=>({...v,username:e.target.value}))}/></label><label>نبذة عنك<textarea value={draft.bio} onChange={e=>setDraft(v=>({...v,bio:e.target.value}))}/></label><p>{email}</p><button className="btn btn-primary" disabled={busy}>{busy?'جارٍ الحفظ…':'حفظ التغييرات'}</button></form></section>;
+}
+
 function Icon({name}) {
   const paths = {
     home:<><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
@@ -185,7 +199,7 @@ export default function App() {
   async function loadPosts() {
     setLoading(true);
     const {data,error} = await supabase.from('posts')
-      .select('id,user_id,content,media_url,media_type,created_at,profiles(username,display_name,avatar_url),likes(user_id),comments(id,content,created_at,profiles(username))')
+      .select('id,user_id,content,media_url,media_type,created_at,profiles!posts_user_id_fkey(username,display_name,avatar_url),likes(user_id),comments(id,content,created_at,profiles!comments_user_id_fkey(username))')
       .order('created_at',{ascending:false}).limit(30);
     if (error) { setPosts([]); setMessage('تعذّر تحميل المنشورات: '+error.message); }
     else setPosts(data||[]);
@@ -255,7 +269,7 @@ export default function App() {
     <div className="layout">
       <aside className="sidebar">
         <nav>
-          {[['home','الرئيسية'],['reels','Reels'],['search','استكشف'],['send','الرسائل'],['heart','الإشعارات'],['profile','الملف الشخصي']].map(([id,label])=><button key={id} className={activeNav===id?'nav-item active':'nav-item'} onClick={()=>{setActiveNav(id==='profile'?'user':id);if((id==='profile'||id==='user')&&!session)setAuthOpen(true)}}><Icon name={id==='profile'?'user':id}/><span>{label}</span>{id==='heart'&&<i className="nav-dot"/>}</button>)}
+          {[['home','الرئيسية'],['reels','Reels'],['search','استكشف'],['send','الرسائل'],['heart','الإشعارات'],['profile','الملف الشخصي']].map(([id,label])=><button key={id} className={activeNav===id?'nav-item active':'nav-item'} onClick={()=>{if((id==='profile'||id==='user'||id==='send'||id==='heart')&&!session){setAuthOpen(true);return}setActiveNav(id==='profile'?'user':id)}}><Icon name={id==='profile'?'user':id}/><span>{label}</span>{id==='heart'&&<i className="nav-dot"/>}</button>)}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-note"><span className="note-spark">✦</span><strong>مساحتك، حكايتك</strong><p>شارك لحظاتك وابقَ قريباً ممن تحب.</p></div>
