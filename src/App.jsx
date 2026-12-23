@@ -198,7 +198,7 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
    channel.on('broadcast',{event:'signal'},async({payload})=>{try{
      if(payload.type==='offer'&&!callModeRef.current&&!incomingCallRef.current){incomingCallRef.current=payload;setIncomingCall(payload);setCallStatus('Incoming '+payload.mode+' call');}
      else if(payload.type==='answer'&&pcRef.current){await pcRef.current.setRemoteDescription(new RTCSessionDescription(payload.answer));for(const candidate of pendingIceRef.current.splice(0))await pcRef.current.addIceCandidate(new RTCIceCandidate(candidate));}
-     else if(payload.type==='ice'&&pcRef.current){if(pcRef.current.remoteDescription)await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));else pendingIceRef.current.push(payload.candidate);}
+     else if(payload.type==='ice'){if(pcRef.current?.remoteDescription)await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));else pendingIceRef.current.push(payload.candidate);}
      else if(payload.type==='hangup')closeCall();
    }catch(error){setCallStatus(error.message||'Call signaling error.');}}).subscribe();
    return()=>{supabase.removeChannel(channel);closeCall();};
