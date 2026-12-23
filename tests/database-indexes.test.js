@@ -105,3 +105,9 @@ test('latest-message lookup has a conversation and descending timestamp index', 
   assert.match(chatIndexMigration, /create index if not exists messages_conversation_created_at_idx/i);
   assert.match(chatIndexMigration, /on public\.messages \(conversation_id, created_at desc\)/i);
 });
+
+test('story loader supports legacy public URLs during a zero-downtime migration', () => {
+  assert.match(wisalApp, /publicMarker='\/storage\/v1\/object\/public\/stories\/'/);
+  assert.match(wisalApp, /createSignedUrl\(objectPath,expiresIn\)/);
+  assert.match(wisalApp, /story\.media_url\.startsWith\('http'\)&&markerIndex<0\)return null/);
+});
