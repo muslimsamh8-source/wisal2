@@ -1,4 +1,4 @@
-const CACHE_NAME = 'instagram-shell-v2';
+const CACHE_NAME = 'wisal-shell-v3';
 const BASE_URL = self.registration.scope;
 
 self.addEventListener('install', (event) => {
