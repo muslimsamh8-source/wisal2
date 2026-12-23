@@ -454,7 +454,7 @@ export default function App() {
       video.addEventListener('timeupdate',stopAtEnd);await video.play();
       const blob=await Promise.race([finished,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Video export took too long. Try a shorter clip.')),180000))]);
       video.removeEventListener('timeupdate',stopAtEnd);if(!blob.size)throw new Error('The edited video is empty.');
-      return new File([blob],file.name.replace(/\\.[^.]+$/,'')+'-edited.webm',{type:blob.type||'video/webm'});
+      return new File([blob],file.name.replace(/\.[^.]+$/,'')+'-edited.webm',{type:blob.type||'video/webm'});
     }finally{video.pause();URL.revokeObjectURL(source);}
   }
 
