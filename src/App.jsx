@@ -408,7 +408,34 @@ export default function App() {
   async function sharePost(post){const url=window.location.origin+window.location.pathname+'#post-'+post.id;try{if(navigator.share)await navigator.share({title:'Post from Wisal',text:post.content||'View this post on Wisal',url});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);setMessage('Post link copied.')}else setMessage('Sharing is not supported in this browser.')}catch(err){if(err.name!=='AbortError')setMessage('Could not share post.')}}
   async function loadNotifications(){const {data,error}=await supabase.from('notifications').select('id,type,created_at,read_at,actor:profiles!notifications_actor_id_fkey(username,display_name)').order('created_at',{ascending:false}).limit(50);if(error)setMessage(error.message);else{setNotifications(data||[]);setUnreadNotificationCount((data||[]).filter(n=>!n.read_at).length)}}
   async function markNotificationsRead(){if(!session?.user?.id)return;const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',session.user.id).is('read_at',null);if(error){setMessage('Could not mark notifications as read: '+error.message);return}await loadNotifications()}
-  async function loadConversations(){const {data,error}=await supabase.from('conversations').select('id,user_one,user_two').or('user_one.eq.'+session.user.id+',user_two.eq.'+session.user.id);if(error){setMessage(error.message);return}const rows=data||[],ids=rows.map(x=>x.user_one===session.user.id?x.user_two:x.user_one),conversationIds=rows.map(x=>x.id);const [{data:ps},{data:messages}]=await Promise.all([ids.length?supabase.from('profiles').select('id,username,display_name,avatar_url').in('id',ids):Promise.resolve({data:[]}),conversationIds.length?supabase.from('messages').select('id,conversation_id,content,created_at,sender_id').in('conversation_id',conversationIds).order('created_at',{ascending:false}).limit(200):Promise.resolve({data:[]})]);const latest=new Map();(messages||[]).forEach(m=>{if(!latest.has(m.conversation_id))latest.set(m.conversation_id,m)});setConversations(rows.map(x=>{const last=latest.get(x.id);return {...x,contact:(ps||[]).find(p=>p.id===(x.user_one===session.user.id?x.user_two:x.user_one)),lastMessage:last?.content||'',lastMessageAt:last?.created_at||x.created_at}}).sort((a,b)=>new Date(b.lastMessageAt)-new Date(a.lastMessageAt)))}
+  async function loadConversations(){
+    const {data,error}=await supabase.from('conversations').select('id,user_one,user_two,created_at').or('user_one.eq.'+session.user.id+',user_two.eq.'+session.user.id);
+    if(error){setMessage(error.message);return}
+    const rows=data||[];
+    if(!rows.length){setConversations([]);return}
+    const ids=rows.map(x=>x.user_one===session.user.id?x.user_two:x.user_one);
+    const [profilesResult,latestResults]=await Promise.all([
+      supabase.from('profiles').select('id,username,display_name,avatar_url').in('id',ids),
+      Promise.all(rows.map(async conversation=>{
+        const result=await supabase.from('messages')
+          .select('id,conversation_id,content,created_at,sender_id')
+          .eq('conversation_id',conversation.id)
+          .order('created_at',{ascending:false})
+          .limit(1);
+        return {conversationId:conversation.id,data:result.data?.[0]||null,error:result.error};
+      }))
+    ]);
+    if(profilesResult.error){setMessage('Could not load conversation profiles: '+profilesResult.error.message);return}
+    const failed=latestResults.find(item=>item.error);
+    if(failed)setMessage('Some conversation previews could not be refreshed.');
+    const latest=new Map(latestResults.map(item=>[item.conversationId,item.data]));
+    const profiles=profilesResult.data||[];
+    setConversations(rows.map(conversation=>{
+      const last=latest.get(conversation.id);
+      const contactId=conversation.user_one===session.user.id?conversation.user_two:conversation.user_one;
+      return {...conversation,contact:profiles.find(profile=>profile.id===contactId),lastMessage:last?.content||'',lastMessageAt:last?.created_at||conversation.created_at};
+    }).sort((a,b)=>new Date(b.lastMessageAt)-new Date(a.lastMessageAt)));
+  }
   async function openChat(p){
     if(!p){openChatRequestRef.current++;setSelectedChat(null);setChatMessages([]);return;}
     if(!session?.user){setAuthMode('login');setAuthOpen(true);return;}
