@@ -85,3 +85,12 @@ test('WebRTC requests short-lived TURN credentials without exposing the shared s
   assert.match(turnFunction, /expiresAt/);
   assert.doesNotMatch(wisalApp, /TURN_SHARED_SECRET/);
 });
+
+const cleanupFunction = readFileSync(new URL('../supabase/functions/cleanup-expired-stories/index.ts', import.meta.url), 'utf8');
+
+test('expired story cleanup is service-role-only and deletes media before records', () => {
+  assert.match(cleanupFunction, /bearer !== serviceRoleKey/);
+  assert.match(cleanupFunction, /\.lte\('expires_at', now\)/);
+  assert.ok(cleanupFunction.indexOf('admin.storage.from("stories").remove(paths)') < cleanupFunction.indexOf('admin.from("stories").delete()'));
+  assert.match(cleanupFunction, /\.limit\(100\)/);
+});
