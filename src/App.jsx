@@ -149,7 +149,7 @@ function WisalAIView({session,onRequireAuth}) {
   <p className="wisal-ai-disclaimer">قد يخطئ الذكاء الاصطناعي أحياناً؛ راجع المعلومات المهمة.</p>
  </section>;
 }
-function MessagesView({people,conversations,selected,items,draft,setDraft,onSelect,onSend,me,callerName,onIncomingCallChange,onCallAccepted}) {
+function MessagesView({people,conversations,selected,items,draft,setDraft,onSelect,onSend,me,callerName,onIncomingCallChange,onCallUiChange,onCallAccepted}) {
  const [filter,setFilter]=useState('');const [showPeople,setShowPeople]=useState(false);
  const [callMode,setCallMode]=useState(null);const [callStatus,setCallStatus]=useState('');const [incomingCall,setIncomingCall]=useState(null);
  const [localStream,setLocalStream]=useState(null);const [remoteStream,setRemoteStream]=useState(null);
@@ -159,8 +159,23 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
  callModeRef.current=callMode;incomingCallRef.current=incomingCall;
  async function sendCallSignal(targetId,payload){
    const channel=supabase.channel('wisal-inbox:'+targetId,{config:{private:true}});
-   await new Promise((resolve,reject)=>{let settled=false;channel.subscribe(status=>{if(status==='SUBSCRIBED'&&!settled){settled=true;resolve()}if(status==='CHANNEL_ERROR'&&!settled){settled=true;reject(new Error('Could not connect to call signaling.'))}});});
-   try{const result=await channel.send({type:'broadcast',event:'signal',payload});if(result!=='ok')throw new Error('Could not send call signal.');}finally{await supabase.removeChannel(channel);}
+   try{
+     await new Promise((resolve,reject)=>{
+       let settled=false;
+       const timeout=setTimeout(()=>{if(!settled){settled=true;reject(new Error('Call signaling timed out. Check your connection and try again.'));}},12000);
+       channel.subscribe(status=>{
+         if(status==='SUBSCRIBED'&&!settled){settled=true;clearTimeout(timeout);resolve();}
+         else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&!settled){
+           settled=true;clearTimeout(timeout);
+           reject(new Error('Call signaling connection failed ('+status+'). Check your connection and try again.'));
+         }
+       });
+     });
+     const result=await channel.send({type:'broadcast',event:'signal',payload});
+     if(result!=='ok')throw new Error('Could not send call signal.');
+   }finally{
+     await supabase.removeChannel(channel);
+   }
  }
  function closeCall(){
    if(pcRef.current){pcRef.current.ontrack=null;pcRef.current.onicecandidate=null;pcRef.current.close();pcRef.current=null;}
@@ -199,7 +214,7 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
    channel.on('broadcast',{event:'signal'},async({payload})=>{try{
      if(payload.type==='offer'&&!callModeRef.current&&!incomingCallRef.current){callPeerRef.current=payload.from;incomingCallRef.current=payload;setIncomingCall(payload);setCallStatus('Incoming '+payload.mode+' call');}
      else if(payload.type==='answer'&&pcRef.current){await pcRef.current.setRemoteDescription(new RTCSessionDescription(payload.answer));for(const candidate of pendingIceRef.current.splice(0))await pcRef.current.addIceCandidate(new RTCIceCandidate(candidate));}
-     else if(payload.type==='ice'&&pcRef.current){if(pcRef.current.remoteDescription)await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));else pendingIceRef.current.push(payload.candidate);}
+     else if(payload.type==='ice'){if(pcRef.current?.remoteDescription)await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));else pendingIceRef.current.push(payload.candidate);}
      else if(payload.type==='hangup')closeCall();
    }catch(error){setCallStatus(error.message||'Call signaling error.');}}).subscribe();
    return()=>{supabase.removeChannel(channel);closeCall();};
@@ -208,6 +223,7 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
  useEffect(()=>{if(remoteVideoRef.current&&remoteStream)remoteVideoRef.current.srcObject=remoteStream;},[remoteStream,callMode]);
  async function endCall(){try{if(callPeerRef.current)await sendCallSignal(callPeerRef.current,{type:'hangup'});}catch{}closeCall();}
  useEffect(()=>{onIncomingCallChange?.(incomingCall?{call:incomingCall,accept:acceptCall,decline:endCall}:null);},[incomingCall]);
+ useEffect(()=>{onCallUiChange?.(callMode?{callMode,callStatus,localStream,remoteStream,muted,cameraOn,toggleMute,toggleCamera,endCall}:null);},[callMode,callStatus,localStream,remoteStream,muted,cameraOn]);
 
  const visible=conversations.filter(c=>(c.contact?.display_name||c.contact?.username||'').toLowerCase().includes(filter.toLowerCase()));
  const formatTime=value=>value?new Date(value).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'';
@@ -274,6 +290,11 @@ function Icon({name}) {
 export default function App() {
   const [session,setSession] = useState(null);
   const [incomingCallPrompt,setIncomingCallPrompt] = useState(null);
+  const [activeCallUi,setActiveCallUi] = useState(null);
+  const globalLocalVideoRef=useRef(null);
+  const globalRemoteVideoRef=useRef(null);
+  useEffect(()=>{if(globalLocalVideoRef.current&&activeCallUi?.localStream)globalLocalVideoRef.current.srcObject=activeCallUi.localStream;},[activeCallUi?.localStream,activeCallUi?.callMode]);
+  useEffect(()=>{if(globalRemoteVideoRef.current&&activeCallUi?.remoteStream)globalRemoteVideoRef.current.srcObject=activeCallUi.remoteStream;},[activeCallUi?.remoteStream,activeCallUi?.callMode]);
   const [profile,setProfile] = useState(null); const [viewedProfile,setViewedProfile] = useState(null); const [viewedProfilePosts,setViewedProfilePosts] = useState([]); const [viewedProfileReels,setViewedProfileReels] = useState([]); const [viewedProfileTab,setViewedProfileTab] = useState('posts'); const [viewedProfileStats,setViewedProfileStats] = useState({followers:0,following:0}); const [viewedProfileFollowed,setViewedProfileFollowed] = useState(false);
   const [posts,setPosts] = useState([]);
   const [loading,setLoading] = useState(true);
@@ -552,7 +573,7 @@ export default function App() {
             {openComments===post.id&&<div className="comments-area">{(post.comments||[]).map(c=><p key={c.id}><b>@{c.profiles?.username||'Member'}</b> {c.content}</p>)}{<div className="comment-input"><input value={commentText[post.id]||''} onChange={e=>setCommentText(v=>({...v,[post.id]:e.target.value}))} placeholder="Write a comment…"/><button onClick={()=>addComment(post)}>Send</button></div>}</div>}
           </article>
         })}</>}
-      <div className="messages-persistent-host" style={{display:activeNav==='send'?'block':'none'}}><MessagesView people={people} conversations={conversations} selected={selectedChat} items={chatMessages} draft={chatDraft} setDraft={setChatDraft} onSelect={openChat} onSend={sendChat} me={session?.user?.id} callerName={profile?.display_name||profile?.username||session?.user?.email?.split('@')[0]||'Wisal member'} onIncomingCallChange={setIncomingCallPrompt} onCallAccepted={call=>{const person=people.find(p=>p.id===call.from)||{id:call.from,display_name:call.fromName,username:call.fromName};openChat(person);setActiveNav('send')}}/></div>
+      <div className="messages-persistent-host" style={{display:activeNav==='send'?'block':'none'}}><MessagesView people={people} conversations={conversations} selected={selectedChat} items={chatMessages} draft={chatDraft} setDraft={setChatDraft} onSelect={openChat} onSend={sendChat} me={session?.user?.id} callerName={profile?.display_name||profile?.username||session?.user?.email?.split('@')[0]||'Wisal member'} onIncomingCallChange={setIncomingCallPrompt} onCallUiChange={setActiveCallUi} onCallAccepted={call=>{const person=people.find(p=>p.id===call.from)||{id:call.from,display_name:call.fromName,username:call.fromName};openChat(person);setActiveNav('send')}}/></div>
       </main>
 
       <aside className="right-column">
@@ -564,6 +585,7 @@ export default function App() {
 
     <nav className="mobile-nav">{[['home','Home'],['ai','AI'],['reels','Reels'],['search','Explore'],['send','Messages'],['saved','Saved'],['heart','Notifications'],['user','Profile']].map(([id,label])=><button key={id} className={activeNav===id?'active':''} onClick={()=>{if((id==='send'||id==='user'||id==='heart'||id==='saved')&&!session){setAuthMode('login');setAuthOpen(true);return}setActiveNav(id)}}>{id==='ai'?<span className="nav-ai-icon">✦</span>:<Icon name={id}/>}<small>{label}</small></button>)}</nav>
 
+    {activeCallUi&&activeNav!=='send'&&<div className="modal-backdrop wisal-global-call" onClick={()=>activeCallUi.endCall()}><section className="wisal-call-panel" onClick={e=>e.stopPropagation()}><div className="wisal-call-videos">{activeCallUi.callMode==='video'&&<><video ref={globalRemoteVideoRef} autoPlay playsInline className="wisal-remote-video"/><video ref={globalLocalVideoRef} autoPlay muted playsInline className="wisal-local-video"/></>}{activeCallUi.callMode==='audio'&&<div className="wisal-audio-avatar"><Avatar name={displayName} url={profile?.avatar_url} size="xl"/></div>}</div><b>{activeCallUi.callMode==='video'?'Video call':'Voice call'}</b><span>{activeCallUi.callStatus||'Connecting…'}</span><div className="wisal-call-controls">{activeCallUi.callMode==='video'&&<button onClick={activeCallUi.toggleCamera}>{activeCallUi.cameraOn?'Camera off':'Camera on'}</button>}<button onClick={activeCallUi.toggleMute}>{activeCallUi.muted?'Unmute':'Mute'}</button><button className="decline" onClick={activeCallUi.endCall}>End call</button></div></section></div>}
     {incomingCallPrompt&&(activeNav!=='send'||!selectedChat)&&<div className="modal-backdrop wisal-global-incoming" onClick={()=>incomingCallPrompt.decline()}><section className="wisal-call-panel" onClick={e=>e.stopPropagation()}><div className="wisal-call-avatar"><Avatar name={incomingCallPrompt.call.fromName||'Wisal member'} size="xl"/></div><b>Incoming {incomingCallPrompt.call.mode==='video'?'video':'voice'} call</b><span>{incomingCallPrompt.call.fromName||'Wisal member'}</span><div className="wisal-call-controls"><button className="accept" onClick={()=>incomingCallPrompt.accept()}>Accept</button><button className="decline" onClick={()=>incomingCallPrompt.decline()}>Decline</button></div></section></div>}
     {followListMode&&<div className="modal-backdrop" onClick={()=>setFollowListMode(null)}><section className="follow-list-modal" onClick={e=>e.stopPropagation()}><div className="follow-list-heading"><h2>{followListMode==='followers'?'Followers':'Following'}</h2><button className="modal-close" onClick={()=>setFollowListMode(null)} aria-label="Close"><Icon name="close"/></button></div>{followListLoading?<div className="loading-card">Loading…</div>:followList.length===0?<p className="empty-state">No {followListMode} yet.</p>:followList.map(person=><div className="person-row" key={person.id}><Avatar name={person.display_name||person.username} url={person.avatar_url}/><div><b>{person.display_name||person.username||'Wisal member'}</b><small>@{person.username||'wisal_member'}</small></div><button onClick={()=>{setActiveNav('send');openChat(person);setFollowListMode(null)}}>Message</button></div>)}</section></div>}
     {selectedStory&&<div className="modal-backdrop story-backdrop" onClick={()=>setSelectedStory(null)}><section className="story-viewer story-viewer-pro" onClick={e=>e.stopPropagation()}><div className="story-progress">{stories.filter(s=>s.user_id===selectedStory.user_id).map(s=><span key={s.id} className={s.id===selectedStory.id?'current':new Date(s.created_at)<new Date(selectedStory.created_at)?'done':''}><i/></span>)}</div><div className="story-viewer-head"><Avatar name={selectedStory.profiles?.display_name||selectedStory.profiles?.username} url={selectedStory.profiles?.avatar_url}/><div><b>{selectedStory.profiles?.display_name||selectedStory.profiles?.username||'Wisal member'}</b><small>{timeAgo(selectedStory.created_at)}</small></div><button className="story-close" onClick={()=>setSelectedStory(null)} aria-label="Close"><Icon name="close"/></button></div><button className="story-hit prev" aria-label="Previous story" onClick={()=>{const g=stories.filter(s=>s.user_id===selectedStory.user_id);const i=g.findIndex(s=>s.id===selectedStory.id);if(i>0)setSelectedStory(g[i-1])}}/><div className="story-media">{selectedStory.media_type==='video'?<video src={selectedStory.media_url} controls autoPlay playsInline/>:<img src={selectedStory.media_url} alt="Wisal story"/>}{selectedStory.caption&&<p>{selectedStory.caption}</p>}</div><button className="story-hit next" aria-label="Next story" onClick={()=>{const g=stories.filter(s=>s.user_id===selectedStory.user_id);const i=g.findIndex(s=>s.id===selectedStory.id);if(i<g.length-1)setSelectedStory(g[i+1]);else setSelectedStory(null)}}/></section></div>}
