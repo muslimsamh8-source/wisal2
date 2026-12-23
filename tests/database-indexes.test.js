@@ -35,7 +35,7 @@ test('story storage is private and only active story objects can be signed', () 
   assert.match(storyAndAiMigration, /update storage\.buckets\s+set public = false\s+where id = 'stories'/i);
   assert.match(storyAndAiMigration, /drop policy if exists "Public can view story media"/i);
   assert.match(storyAndAiMigration, /s\.media_url = storage\.objects\.name\s+and s\.expires_at > now\(\)/i);
-  assert.match(storyAndAiMigration, /substring\(media_url from '\/storage\/v1\/object\/public\/stories\/\(\.\*\)\$'\)/i);
+  assert.ok(storyAndAiMigration.includes("substring(media_url from '/storage/v1/object/public/stories/([^?]+)'"));
 });
 
 test('Wisal AI verifies a real user and enforces a server-only quota', () => {
