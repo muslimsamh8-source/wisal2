@@ -23,6 +23,24 @@ begin
 end;
 $$;
 
+
+-- Verify every story row resolves to an existing Storage object before privatizing the bucket.
+-- The surrounding migration is transactional, so a mismatch rolls back URL conversion too.
+do $
+begin
+  if exists (
+    select 1
+    from public.stories s
+    left join storage.objects o
+      on o.bucket_id = 'stories'
+     and o.name = s.media_url
+    where o.id is null
+  ) then
+    raise exception 'One or more story records do not match an object in the stories bucket; refusing to make the bucket private.';
+  end if;
+end;
+$;
+
 update storage.buckets
 set public = false
 where id = 'stories';
