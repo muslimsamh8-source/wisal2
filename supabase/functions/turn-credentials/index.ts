@@ -24,7 +24,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
   if (req.method !== "POST") return json(origin, { error: "Method not allowed." }, 405);
 
-  const bearer = req.headers.get("Authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const bearer = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!bearer) return json(origin, { error: "Authentication required." }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
