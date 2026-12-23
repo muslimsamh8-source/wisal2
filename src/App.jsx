@@ -218,20 +218,34 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
 }
 function ProfileView({draft,setDraft,onSave,busy,email,profile,posts,followStats,onOpenFollowList,onUploadAvatar,avatarUploading}) {
  const [editing,setEditing]=useState(false);
+ const [settingsOpen,setSettingsOpen]=useState(false);
+ const [securityBusy,setSecurityBusy]=useState(false);
+ const [settingsMessage,setSettingsMessage]=useState('');
  const ownPosts=posts.filter(post=>post.user_id===profile?.id);
  const name=profile?.display_name||profile?.username||email?.split('@')[0]||'Wisal member';
- return <section className="profile-page">
-  <div className="profile-header-card">
-   <div className="profile-hero"><Avatar name={name} url={profile?.avatar_url} size="xl"/><div className="profile-identity"><h2>{name}</h2><span>@{profile?.username||'wisal_member'}</span><div className="profile-actions"><button className="btn btn-outline" type="button" onClick={()=>setEditing(v=>!v)}>{editing?'Cancel':'Edit profile'}</button><button className="profile-share-btn" type="button" onClick={()=>{if(navigator.clipboard) navigator.clipboard.writeText(window.location.href).catch(()=>{});}}>Share profile</button></div></div></div>
+ async function sendPasswordReset(){
+  if(!email)return;
+  setSecurityBusy(true);setSettingsMessage('');
+  const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
+  setSettingsMessage(error?'Could not send the password reset email: '+error.message:'Password reset link sent. Check your inbox.');
+  setSecurityBusy(false);
+ }
+ return <section className="profile-page profile-page-pro">
+  <div className="profile-cover">
+   <div className="profile-cover-orbit profile-cover-orbit-one"></div><div className="profile-cover-orbit profile-cover-orbit-two"></div>
+   <span className="profile-cover-label">WISAL COMMUNITY</span>
+  </div>
+  <div className="profile-header-card profile-header-pro">
+   <div className="profile-hero profile-hero-pro"><Avatar name={name} url={profile?.avatar_url} size="xl"/><div className="profile-identity"><h2>{name}</h2><span>@{profile?.username||'wisal_member'}</span><div className="profile-actions"><button className="btn btn-outline" type="button" onClick={()=>setEditing(v=>!v)}>{editing?'Cancel':'Edit profile'}</button><button className="profile-share-btn" type="button" onClick={()=>{if(navigator.clipboard)navigator.clipboard.writeText(window.location.href).catch(()=>{});}}>Share profile</button><button className="profile-share-btn" type="button" onClick={()=>setSettingsOpen(v=>!v)}>{settingsOpen?'Close settings':'Account settings'}</button></div></div></div>
    <div className="profile-stats"><div><b>{ownPosts.length}</b><span>Posts</span></div><button type="button" onClick={()=>onOpenFollowList('followers')}><b>{followStats.followers}</b><span>Followers</span></button><button type="button" onClick={()=>onOpenFollowList('following')}><b>{followStats.following}</b><span>Following</span></button></div>
    <div className="profile-bio">{profile?.bio||'Add a bio to tell people a little about yourself.'}</div>
   </div>
   {editing&&<form className="profile-edit-card profile-form" onSubmit={e=>{onSave(e);setEditing(false)}}><h3>Edit profile</h3><div className="profile-avatar-controls"><Avatar name={name} url={profile?.avatar_url} size="lg"/><div><b>Profile photo</b><small>JPG, PNG or WebP · up to 5 MB</small><label className="btn btn-outline profile-avatar-change" htmlFor="wisal-avatar-upload">{avatarUploading?'Uploading…':'Change photo'}</label><input id="wisal-avatar-upload" className="profile-avatar-input" type="file" accept="image/jpeg,image/png,image/webp" disabled={avatarUploading} onChange={e=>{const file=e.target.files?.[0];if(file)onUploadAvatar(file);e.target.value=''}}/></div></div><label>Display name<input value={draft.display_name} onChange={e=>setDraft(v=>({...v,display_name:e.target.value}))}/></label><label>Username<input value={draft.username} onChange={e=>setDraft(v=>({...v,username:e.target.value}))}/></label><label>Bio<textarea value={draft.bio} onChange={e=>setDraft(v=>({...v,bio:e.target.value}))}/></label><p>{email}</p><button className="btn btn-primary" disabled={busy}>{busy?'Saving…':'Save changes'}</button></form>}
+  {settingsOpen&&<section className="profile-settings-card"><div className="profile-settings-heading"><div><span className="eyebrow">ACCOUNT & SECURITY</span><h3>Account settings</h3></div><span className="profile-settings-shield">✦</span></div><div className="profile-setting-row"><div><b>Email address</b><small>{email||'No email available'}</small></div><span className="profile-setting-status">Account email</span></div><div className="profile-setting-row"><div><b>Password & security</b><small>Send a secure password reset link to your email.</small></div><button type="button" className="btn btn-outline" onClick={sendPasswordReset} disabled={securityBusy||!email}>{securityBusy?'Sending…':'Reset password'}</button></div>{settingsMessage&&<p className="profile-settings-message" role="status">{settingsMessage}</p>}<p className="profile-settings-note">Your profile details are visible according to the community settings currently supported by Wisal.</p></section>}
   <div className="profile-posts-heading"><span><Icon name="grid"/> POSTS</span><small>{ownPosts.length} shared</small></div>
   {ownPosts.length?<div className="profile-post-grid">{ownPosts.map(post=><article className="profile-post-tile" key={post.id}>{post.media_url?(post.media_type==='video'?<video src={post.media_url} muted playsInline/>:<img src={post.media_url} alt="Your post"/>):<div className="profile-text-tile"><p>{post.content}</p></div>}<div className="profile-tile-overlay"><span>♥ {post.likes?.length||0}</span><span>▢ {post.comments?.length||0}</span></div></article>)}</div>:<div className="profile-empty"><span className="profile-empty-icon"><Icon name="grid"/></span><h3>Share your first post</h3><p>When you share photos and updates, they will appear on your profile.</p></div>}
  </section>;
 }
-
 function Icon({name}) {
   const paths = {
     home:<><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
