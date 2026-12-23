@@ -12,7 +12,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: wisal-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
