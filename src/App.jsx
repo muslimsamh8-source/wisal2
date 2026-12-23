@@ -2,6 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabase';
 
 const initials = (name='') => name.trim().slice(0,1) || 'W';
+const authRedirectUrl = () => new URL(import.meta.env.BASE_URL || '/', window.location.origin).toString();
+const normalizeEmail = (value='') => value.trim().toLowerCase();
+const authErrorMessage = (error) => {
+  const message = error?.message || '';
+  if (/invalid login credentials/i.test(message)) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة. تحقق منهما أو استخدم «نسيت كلمة المرور؟».';
+  if (/email not confirmed/i.test(message)) return 'يجب تأكيد بريدك الإلكتروني أولاً. افتح رسالة التأكيد ثم حاول تسجيل الدخول.';
+  if (/password.*(weak|short|characters)/i.test(message)) return 'كلمة المرور قصيرة أو ضعيفة. استخدم 8 أحرف على الأقل.';
+  if (/rate limit|too many requests/i.test(message)) return 'محاولات كثيرة خلال وقت قصير. انتظر قليلاً ثم حاول مجدداً.';
+  return message || 'تعذر إكمال العملية. حاول مرة أخرى.';
+};
 const timeAgo = (date) => {
   const mins = Math.max(1, Math.floor((Date.now()-new Date(date).getTime())/60000));
   return mins < 60 ? `${mins}m ago` : mins < 1440 ? `${Math.floor(mins/60)}h ago` : `${Math.floor(mins/1440)}d ago`;
@@ -270,9 +280,13 @@ function ProfileView({draft,setDraft,onSave,busy,email,profile,posts,followStats
  async function sendPasswordReset(){
   if(!email)return;
   setSecurityBusy(true);setSettingsMessage('');
-  const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
-  setSettingsMessage(error?'Could not send the password reset email: '+error.message:'Password reset link sent. Check your inbox.');
-  setSecurityBusy(false);
+  try {
+   const {error}=await supabase.auth.resetPasswordForEmail(normalizeEmail(email),{redirectTo:authRedirectUrl()});
+   if(error)throw error;
+   setSettingsMessage('تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك. افحص صندوق الوارد والرسائل غير المرغوب فيها.');
+  } catch(error) {
+   setSettingsMessage('تعذر إرسال رابط إعادة التعيين: '+authErrorMessage(error));
+  } finally {setSecurityBusy(false);}
  }
  return <section className="profile-page profile-page-pro">
   <div className="profile-cover">
@@ -377,11 +391,22 @@ export default function App() {
   const [storyBusy,setStoryBusy]=useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({data})=>setSession(data.session));
-    const {data:{subscription}} = supabase.auth.onAuthStateChange((event,next)=>{setSession(next);if(event==='PASSWORD_RECOVERY'){setAuthMode('recovery');setAuthOpen(true);setPassword('');setConfirmPassword('');setMessage('Enter and confirm your new password.');}});
-    return ()=>subscription.unsubscribe();
+    let alive=true;
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((event,next)=>{
+      if(!alive)return;
+      setSession(next);
+      if(event==='PASSWORD_RECOVERY'){
+        setAuthMode('recovery');setAuthOpen(true);setPassword('');setConfirmPassword('');
+        setMessage('أدخل كلمة المرور الجديدة وأكدها لإتمام إعادة التعيين.');
+      }
+    });
+    supabase.auth.getSession().then(({data,error})=>{
+      if(!alive)return;
+      if(error)setMessage(authErrorMessage(error));
+      setSession(data.session);
+    }).catch(error=>{if(alive)setMessage(authErrorMessage(error));});
+    return ()=>{alive=false;subscription.unsubscribe();};
   }, []);
-
   useEffect(() => {
     if (!session?.user) { setProfile(null); return; }
     let alive=true;
@@ -413,6 +438,7 @@ export default function App() {
   async function loadSavedPosts(){if(!session?.user?.id)return;const {data:rows,error}=await supabase.from('saved_posts').select('post_id').eq('user_id',session.user.id).order('created_at',{ascending:false});if(error){setMessage('Could not load saved posts: '+error.message);return}const ids=(rows||[]).map(x=>x.post_id);setSavedPostIds(ids);if(!ids.length){setSavedPosts([]);return}const {data,error:postsError}=await supabase.from('posts').select('id,user_id,content,media_url,media_type,created_at,profiles!posts_user_id_fkey(username,display_name,avatar_url),likes(user_id),comments(id,content,created_at,profiles!comments_user_id_fkey(username))').in('id',ids);if(postsError){setMessage(postsError.message);return}setSavedPosts((data||[]).sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)))}
   async function toggleSavePost(post){if(!session?.user){setAuthMode('login');setAuthOpen(true);return}const saved=savedPostIds.includes(post.id);const result=saved?await supabase.from('saved_posts').delete().eq('user_id',session.user.id).eq('post_id',post.id):await supabase.from('saved_posts').insert({user_id:session.user.id,post_id:post.id});if(result.error){setMessage('Could not '+(saved?'unsave: ':'save post: ')+result.error.message);return}setSavedPostIds(ids=>saved?ids.filter(id=>id!==post.id):[post.id,...ids]);if(activeNav==='saved')await loadSavedPosts();setMessage(saved?'Post removed from saved.':'Post saved.')}
   async function loadStories(){try{const {data,error}=await supabase.from('stories').select('id,user_id,media_url,media_type,caption,created_at,expires_at,profiles!stories_user_id_fkey(username,display_name,avatar_url)').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(100);if(error)throw error;const signedStories=await Promise.all((data||[]).map(async story=>{const remainingSeconds=Math.floor((new Date(story.expires_at).getTime()-Date.now())/1000);if(!Number.isFinite(remainingSeconds)||remainingSeconds<=0)return null;const expiresIn=Math.min(24*60*60,remainingSeconds);const {data:signed,error:signedError}=await supabase.storage.from('stories').createSignedUrl(story.media_url,expiresIn);if(signedError){console.warn('Could not sign story media:',story.id,signedError.message);return null}return {...story,media_url:signed.signedUrl}}));setStories(signedStories.filter(Boolean))}catch(error){setMessage('Could not load stories: '+(error.message||'Unknown error'))}}
+
   async function publishStory(e){e.preventDefault();if(!session?.user){setAuthMode('login');setAuthOpen(true);return}if(!storyFile){setMessage('Choose a photo or video for your story.');return}if(!['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime'].includes(storyFile.type)){setMessage('Unsupported file format.');return}if(storyFile.size>50*1024*1024){setMessage('Story exceeds the 50 MB limit.');return}setStoryBusy(true);const path=session.user.id+'/'+Date.now()+'-'+storyFile.name.replace(/[^a-zA-Z0-9._-]/g,'_');try{const {error:upErr}=await supabase.storage.from('stories').upload(path,storyFile,{contentType:storyFile.type});if(upErr)throw upErr;const media_type=storyFile.type.startsWith('video/')?'video':'image';const {error:dbErr}=await supabase.from('stories').insert({user_id:session.user.id,media_url:path,media_type,caption:storyCaption.trim()});if(dbErr){await supabase.storage.from('stories').remove([path]);throw dbErr}setStoryFile(null);setStoryCaption('');const input=document.getElementById('wisal-story-file');if(input)input.value='';await loadStories();setMessage('Your story is live for 24 hours.')}catch(err){setMessage('Could not publish story: '+(err.message||'Unknown error'))}finally{setStoryBusy(false)}}
   async function sharePost(post){const url=window.location.origin+window.location.pathname+'#post-'+post.id;try{if(navigator.share)await navigator.share({title:'Post from Wisal',text:post.content||'View this post on Wisal',url});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);setMessage('Post link copied.')}else setMessage('Sharing is not supported in this browser.')}catch(err){if(err.name!=='AbortError')setMessage('Could not share post.')}}
   async function loadNotifications(){const {data,error}=await supabase.from('notifications').select('id,type,created_at,read_at,actor:profiles!notifications_actor_id_fkey(username,display_name)').order('created_at',{ascending:false}).limit(50);if(error)setMessage(error.message);else{setNotifications(data||[]);setUnreadNotificationCount((data||[]).filter(n=>!n.read_at).length)}}
@@ -508,33 +534,38 @@ export default function App() {
     e.preventDefault(); setBusy(true); setMessage('');
     try {
       if (authMode==='forgot') {
-        const {error} = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: window.location.origin + window.location.pathname
+        const normalizedEmail=normalizeEmail(email);
+        if(!normalizedEmail)throw new Error('أدخل البريد الإلكتروني المرتبط بحسابك.');
+        const {error} = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+          redirectTo: authRedirectUrl()
         });
         if(error) throw error;
         setMessage('If an account exists for this email, a password reset link has been sent.');
         return;
       }
       if (authMode==='recovery') {
-        if(password.length<6) throw new Error('Your new password must be at least 6 characters.');
+        if(password.length<8) throw new Error('كلمة المرور الجديدة يجب أن تتكون من 8 أحرف على الأقل.');
         if(password!==confirmPassword) throw new Error('The passwords do not match.');
         const {error} = await supabase.auth.updateUser({password});
         if(error) throw error;
         setPassword(''); setConfirmPassword(''); setAuthOpen(false); setAuthMode('login');
-        setMessage('Your password has been updated successfully.');
+        setMessage('تم تحديث كلمة المرور بنجاح. يمكنك تسجيل الدخول بكلمة المرور الجديدة.');
         return;
       }
       if (authMode==='signup') {
-        const {data,error} = await supabase.auth.signUp({email,password,options:{data:{username:username.trim()}}});
+        const normalizedEmail=normalizeEmail(email);
+        if(password.length<8)throw new Error('كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.');
+        const {data,error} = await supabase.auth.signUp({email:normalizedEmail,password,options:{data:{username:username.trim()}}});
         if(error) throw error;
         if(data.session) setMessage('Account created successfully.');
         else setMessage('A confirmation email was sent. Open it, then log in.');
       } else {
-        const {error} = await supabase.auth.signInWithPassword({email,password});
+        const normalizedEmail=normalizeEmail(email);
+        const {error} = await supabase.auth.signInWithPassword({email:normalizedEmail,password});
         if(error) throw error;
         setAuthOpen(false); setPassword('');
       }
-    } catch(err) { setMessage(err.message || 'Could not complete the action. Please try again.'); }
+    } catch(err) { setMessage(authErrorMessage(err)); }
     finally { setBusy(false); }
   }
 
@@ -697,6 +728,6 @@ export default function App() {
 
     {storyFile&&<div className="modal-backdrop story-creator-backdrop" onClick={()=>{setStoryFile(null);setStoryCaption('')}}><form className="story-creator" onClick={e=>e.stopPropagation()} onSubmit={publishStory}><header><button type="button" onClick={()=>{setStoryFile(null);setStoryCaption('')}} aria-label="Close">×</button><div><span>WISAL STORY</span><b>Preview & share</b></div><small>{storyFile.type.startsWith('video/')?'VIDEO':'PHOTO'}</small></header><div className="story-creator-preview">{storyFile.type.startsWith('video/')?<video src={storyPreviewUrl} controls playsInline/>:<img src={storyPreviewUrl} alt="Story preview"/>}{storyCaption&&<p>{storyCaption}</p>}</div><div className="story-creator-tools"><label htmlFor="wisal-story-caption">Add text to your story</label><textarea id="wisal-story-caption" value={storyCaption} onChange={e=>setStoryCaption(e.target.value)} placeholder="Write something… use emojis too" maxLength="180" rows="2"/><small>{storyCaption.length}/180 · visible for 24 hours</small></div><footer><button type="button" className="btn btn-outline" onClick={()=>{setStoryFile(null);setStoryCaption('');const input=document.getElementById('wisal-story-file');if(input)input.value=''}}>Discard</button><button type="submit" className="btn btn-primary" disabled={storyBusy}>{storyBusy?'Sharing…':'Share to story ↗'}</button></footer></form></div>}
     {mediaEditorOpen&&postMediaFile&&<div className="modal-backdrop media-editor-backdrop"><section className="media-editor" role="dialog" aria-modal="true" aria-label="Wisal media studio"><header><button type="button" onClick={()=>setMediaEditorOpen(false)}>×</button><div><span className="eyebrow">WISAL CREATOR</span><h2>Media studio</h2></div><button type="button" onClick={()=>{setMediaReady(true);setMediaEditorOpen(false)}}>Done</button></header><div className="media-editor-preview">{postMediaFile.type.startsWith('video/')?<video key={mediaPreviewUrl} src={mediaPreviewUrl} controls playsInline onLoadedMetadata={e=>{setVideoDuration(e.currentTarget.duration||0);setVideoTrimEnd(e.currentTarget.duration||0)}}/>:<img src={mediaPreviewUrl} alt="Media preview" style={{filter:mediaFilters[mediaFilter],transform:'rotate('+mediaRotation+'deg)',aspectRatio:mediaRatio==='original'?'auto':mediaRatio==='1:1'?'1 / 1':mediaRatio==='4:5'?'4 / 5':'16 / 9',objectFit:'cover'}}/>}</div>{postMediaFile.type.startsWith('image/')?<><div className="media-editor-section-title">Filters</div><div className="media-editor-tools">{Object.keys(mediaFilters).map(f=><button type="button" className={mediaFilter===f?'active':''} onClick={()=>setMediaFilter(f)}>{f==='none'?'Original':f}</button>)}</div><div className="media-editor-section-title">Crop & rotate</div><div className="media-editor-tools">{['original','1:1','4:5','16:9'].map(ratio=><button type="button" className={mediaRatio===ratio?'active':''} onClick={()=>setMediaRatio(ratio)}>{ratio}</button>)}<button type="button" onClick={()=>setMediaRotation(v=>(v+90)%360)}>↻ Rotate</button></div></>:<><div className="media-editor-section-title">Trim video</div><p className="media-editor-note">Choose the start and end points. Wisal will export only the selected section before publishing.</p><div className="media-trim-times"><label>Start <b>{videoTrimStart.toFixed(1)}s</b><input type="range" min="0" max={Math.max(videoDuration,0.1)} step="0.1" value={Math.min(videoTrimStart,Math.max(videoDuration,0))} onChange={e=>setVideoTrimStart(Math.min(Number(e.target.value),Math.max(0,videoTrimEnd-0.2)))}/></label><label>End <b>{videoTrimEnd.toFixed(1)}s</b><input type="range" min="0.1" max={Math.max(videoDuration,0.1)} step="0.1" value={Math.min(videoTrimEnd,Math.max(videoDuration,0.1))} onChange={e=>setVideoTrimEnd(Math.max(Number(e.target.value),videoTrimStart+0.2))}/></label></div><div className="media-editor-tools"><button type="button" onClick={()=>{setVideoTrimStart(0);setVideoTrimEnd(videoDuration)}}>Use full video</button><span>{videoDuration?Math.max(0,videoTrimEnd-videoTrimStart).toFixed(1)+'s selected':'Loading video…'}</span></div></>}<button className="btn btn-primary media-editor-done" type="button" disabled={postMediaFile.type.startsWith('video/')&&(!videoDuration||videoTrimEnd<=videoTrimStart)} onClick={()=>{setMediaReady(true);setMediaEditorOpen(false)}}>Use edited media</button></section></div>}
-    {authOpen&&<div className="modal-backdrop" onClick={()=>setAuthOpen(false)}><section className="auth-modal instagram-auth" onClick={e=>e.stopPropagation()}><button className="modal-close" aria-label="Close" onClick={()=>setAuthOpen(false)}><Icon name="close"/></button><div className="auth-brand-lockup"><span className="auth-brand-icon">W</span><strong>Wisal</strong></div><h2>{authMode==='login'?'Log In to Wisal':authMode==='signup'?'Create an account':authMode==='forgot'?'Reset your password':'Choose a new password'}</h2><p className="auth-subtitle">{authMode==='login'?'Follow friends and share everyday moments.':authMode==='signup'?'Join Wisal and start sharing your moments.':authMode==='forgot'?'Enter your account email and we will send a secure reset link.':'Set a new password for your Wisal account.'}</p><form onSubmit={handleAuth}>{authMode==='signup'&&<label>Username<input required value={username} onChange={e=>setUsername(e.target.value)} placeholder="Username" autoComplete="username"/></label>}{authMode!=='recovery'&&<label>Email<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email" autoComplete="email"/></label>}{(authMode==='login'||authMode==='signup'||authMode==='recovery')&&<label>{authMode==='recovery'?'New password':'Password'}<input required minLength="6" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder={authMode==='recovery'?'New password':'Password'} autoComplete={authMode==='login'?'current-password':'new-password'}/></label>}{authMode==='recovery'&&<label>Confirm new password<input required minLength="6" type="password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Confirm new password" autoComplete="new-password"/></label>}<button className="btn btn-primary full auth-submit" disabled={busy}>{busy?'Please wait…':authMode==='login'?'Log In':authMode==='signup'?'Sign up':authMode==='forgot'?'Send reset link':'Update password'}</button></form>{authMode==='login'&&<div className="auth-forgot-row"><button type="button" onClick={()=>{setAuthMode('forgot');setPassword('');setMessage('')}}>Forgot password?</button></div>}{message&&<p className="auth-message">{message}</p>}{authMode==='login'||authMode==='signup'?<><div className="auth-divider"><span>OR</span></div><div className="auth-switch">{authMode==='login'?"Don't have an account?":"Already have an account?"} <button onClick={()=>{setAuthMode(authMode==='login'?'signup':'login');setMessage('')}}>{authMode==='login'?'Create an account':'Log In'}</button></div></>:<div className="auth-switch"><button onClick={()=>{setAuthMode('login');setPassword('');setConfirmPassword('');setMessage('')}}>Back to Log In</button></div>}<p className="auth-terms">By continuing, you agree to join the Wisal community.</p></section></div>}
+    {authOpen&&<div className="modal-backdrop" onClick={()=>setAuthOpen(false)}><section className="auth-modal instagram-auth" onClick={e=>e.stopPropagation()}><button className="modal-close" aria-label="Close" onClick={()=>setAuthOpen(false)}><Icon name="close"/></button><div className="auth-brand-lockup"><span className="auth-brand-icon">W</span><strong>Wisal</strong></div><h2>{authMode==='login'?'Log In to Wisal':authMode==='signup'?'Create an account':authMode==='forgot'?'Reset your password':'Choose a new password'}</h2><p className="auth-subtitle">{authMode==='login'?'Follow friends and share everyday moments.':authMode==='signup'?'Join Wisal and start sharing your moments.':authMode==='forgot'?'Enter your account email and we will send a secure reset link.':'Set a new password for your Wisal account.'}</p><form onSubmit={handleAuth}>{authMode==='signup'&&<label>Username<input required value={username} onChange={e=>setUsername(e.target.value)} placeholder="Username" autoComplete="username"/></label>}{authMode!=='recovery'&&<label>Email<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email" autoComplete="email"/></label>}{(authMode==='login'||authMode==='signup'||authMode==='recovery')&&<label>{authMode==='recovery'?'New password':'Password'}<input required minLength={authMode==='login'?6:8} type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder={authMode==='recovery'?'New password':'Password'} autoComplete={authMode==='login'?'current-password':'new-password'}/></label>}{authMode==='recovery'&&<label>Confirm new password<input required minLength="8" type="password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Confirm new password" autoComplete="new-password"/></label>}<button className="btn btn-primary full auth-submit" disabled={busy}>{busy?'Please wait…':authMode==='login'?'Log In':authMode==='signup'?'Sign up':authMode==='forgot'?'Send reset link':'Update password'}</button></form>{authMode==='login'&&<div className="auth-forgot-row"><button type="button" onClick={()=>{setAuthMode('forgot');setPassword('');setMessage('')}}>Forgot password?</button></div>}{message&&<p className="auth-message">{message}</p>}{authMode==='login'||authMode==='signup'?<><div className="auth-divider"><span>OR</span></div><div className="auth-switch">{authMode==='login'?"Don't have an account?":"Already have an account?"} <button onClick={()=>{setAuthMode(authMode==='login'?'signup':'login');setMessage('')}}>{authMode==='login'?'Create an account':'Log In'}</button></div></>:<div className="auth-switch"><button onClick={()=>{setAuthMode('login');setPassword('');setConfirmPassword('');setMessage('')}}>Back to Log In</button></div>}<p className="auth-terms">By continuing, you agree to join the Wisal community.</p></section></div>}
   </div>;
 }
