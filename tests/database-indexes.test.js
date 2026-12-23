@@ -19,4 +19,5 @@ test('foreign-key lookup indexes are declared idempotently', () => {
 test('pull requests run CI without deploying production', () => {
   assert.match(workflow, /pull_request:\s*\n/);
   assert.match(workflow, /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
+  assert.match(workflow, /Upload Pages artifact\s*\n\s*if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
 });
