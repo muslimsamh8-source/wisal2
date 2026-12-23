@@ -908,3 +908,39 @@ img,video{max-width:100%}
     outline-offset:-2px;
   }
 }
+
+/* Personalized recommendations */
+.recommendations-panel{margin:0 0 22px;padding:20px;background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(248,245,255,.96));border:1px solid #e9e2f5;border-radius:20px;box-shadow:0 8px 28px rgba(45,25,80,.045)}
+.recommendations-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.recommendations-heading .eyebrow{font-size:10px;letter-spacing:1.35px;font-weight:800;color:#8c69bd}
+.recommendations-heading h2{margin:5px 0 4px;font-size:21px;color:#29213a}
+.recommendations-heading h2 span{color:#9b73d0}
+.recommendations-heading p{margin:0;color:#847b91;font-size:12px}
+.recommendations-refresh{border:1px solid #e4d9f2;background:#fff;color:#7952a9;border-radius:11px;padding:9px 12px;font-size:12px;font-weight:700}
+.recommendations-refresh:disabled{opacity:.55}
+.recommendations-tabs{display:flex;gap:7px;margin:18px 0 13px;border-bottom:1px solid #eee8f5}
+.recommendations-tabs button{display:flex;align-items:center;gap:6px;background:transparent;border:0;border-bottom:2px solid transparent;color:#8a8296;padding:9px 12px;font-size:13px;font-weight:700;margin-bottom:-1px}
+.recommendations-tabs button.active{color:#7046a4;border-color:#8b5fc1}
+.recommendations-tabs button span{font-size:10px;background:#f0e9f8;border-radius:20px;padding:2px 6px}
+.recommendation-list,.recommendation-people,.recommendation-communities{display:grid;gap:9px}
+.recommendation-post,.recommendation-person,.recommendation-community{background:#fff;border:1px solid #eee9f4;border-radius:14px;padding:12px}
+.recommendation-post-author,.recommendation-person-main{display:flex;align-items:center;gap:9px}
+.recommendation-post-author span,.recommendation-person-main span{display:grid;gap:2px;text-align:left}
+.recommendation-post-author b,.recommendation-person-main b,.recommendation-community-copy>b{font-size:13px;color:#332a41}
+.recommendation-post-author small,.recommendation-person-main small{font-size:11px;color:#91889d}
+.recommendation-post>p{font-size:13px;line-height:1.5;color:#4e4659;margin:10px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.recommendation-post-footer{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.recommendation-post-footer small,.recommendation-reason{color:#9a85b5!important;font-size:10px!important}
+.recommendation-post-footer button,.recommendation-follow,.recommendation-join{border:0;background:#f0e8f8;color:#744ba5;border-radius:9px;padding:7px 11px;font-size:11px;font-weight:800}
+.recommendation-person{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.recommendation-person-main{min-width:0;flex:1;border:0;background:transparent;padding:0}
+.recommendation-person-main .avatar{flex-shrink:0}
+.recommendation-community{display:flex;align-items:center;gap:11px}
+.community-mark{width:39px;height:39px;display:grid;place-items:center;flex-shrink:0;border-radius:13px;background:#f0e8f8;color:#8456b6;font-size:19px}
+.recommendation-community-copy{min-width:0;flex:1}
+.recommendation-community-copy p{margin:4px 0;color:#756d80;font-size:11px;line-height:1.4}
+.recommendation-community-copy small{font-size:10px;color:#9a85b5}
+.recommendations-empty,.recommendations-loading{padding:18px 8px;text-align:center;color:#92899d;font-size:12px}
+.recommendations-loading{display:flex;justify-content:center;align-items:center;gap:9px}
+.recommendations-footnote{border-top:1px solid #eee8f5;margin-top:13px;padding-top:10px;color:#a39aaa;font-size:10px}
+@media(max-width:700px){.recommendations-panel{padding:15px;margin-bottom:17px;border-radius:16px}.recommendations-heading h2{font-size:19px}.recommendations-heading p{max-width:230px;line-height:1.45}.recommendations-tabs button{padding:9px 10px;font-size:12px}.recommendation-post,.recommendation-person,.recommendation-community{padding:10px}.recommendation-community-copy p{font-size:10px}}
