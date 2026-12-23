@@ -202,8 +202,17 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
    if(!navigator.mediaDevices?.getUserMedia)throw new Error('Your browser does not support calls. Open Wisal using a modern browser over HTTPS.');
    return navigator.mediaDevices.getUserMedia({audio:true,video:mode==='video'?{facingMode:'user'}:false});
  }
- function makePeer(stream,targetId){
-   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+ async function makePeer(stream,targetId){
+   let iceServers=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+   try{
+     const {data,error}=await supabase.functions.invoke('turn-credentials');
+     if(error)throw error;
+     if(Array.isArray(data?.iceServers)&&data.iceServers.length)iceServers=[...iceServers,...data.iceServers];
+   }catch(error){
+     console.warn('TURN relay credentials are unavailable; using STUN only.',error?.message||error);
+     setCallStatus('Trying a direct connection; relay server is not configured.');
+   }
+   const pc=new RTCPeerConnection({iceServers});
    pcRef.current=pc;stream.getTracks().forEach(track=>pc.addTrack(track,stream));
    pc.ontrack=event=>{if(event.streams?.[0])setRemoteStream(event.streams[0]);};
    pc.onicecandidate=event=>{if(event.candidate)sendCallSignal(targetId,{type:'ice',candidate:event.candidate}).catch(err=>setCallStatus(err.message));};
@@ -212,12 +221,12 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
  }
  async function startCall(mode){
    if(!selected||!me)return;
-   try{callPeerRef.current=selected.id;callModeRef.current=mode;setCallMode(mode);setCallStatus('Calling…');const stream=await getMedia(mode);setLocalStream(stream);const pc=makePeer(stream,selected.id);const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendCallSignal(selected.id,{type:'offer',offer:pc.localDescription,mode,from:me,fromName:callerName||'Wisal member'});}
+   try{callPeerRef.current=selected.id;callModeRef.current=mode;setCallMode(mode);setCallStatus('Calling…');const stream=await getMedia(mode);setLocalStream(stream);const pc=await makePeer(stream,selected.id);const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendCallSignal(selected.id,{type:'offer',offer:pc.localDescription,mode,from:me,fromName:callerName||'Wisal member'});}
    catch(error){setCallStatus(error.message||'Could not start call.');closeCall();}
  }
  async function acceptCall(){
    if(!incomingCall)return;
-   try{const call=incomingCall;callPeerRef.current=call.from;incomingCallRef.current=null;callModeRef.current=call.mode;setCallMode(call.mode);setCallStatus('Connecting…');const stream=await getMedia(call.mode);setLocalStream(stream);const pc=makePeer(stream,call.from);await pc.setRemoteDescription(new RTCSessionDescription(call.offer));for(const candidate of pendingIceRef.current.splice(0))await pc.addIceCandidate(new RTCIceCandidate(candidate));const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendCallSignal(call.from,{type:'answer',answer:pc.localDescription});setIncomingCall(null);onCallAccepted?.(call);}
+   try{const call=incomingCall;callPeerRef.current=call.from;incomingCallRef.current=null;callModeRef.current=call.mode;setCallMode(call.mode);setCallStatus('Connecting…');const stream=await getMedia(call.mode);setLocalStream(stream);const pc=await makePeer(stream,call.from);await pc.setRemoteDescription(new RTCSessionDescription(call.offer));for(const candidate of pendingIceRef.current.splice(0))await pc.addIceCandidate(new RTCIceCandidate(candidate));const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendCallSignal(call.from,{type:'answer',answer:pc.localDescription});setIncomingCall(null);onCallAccepted?.(call);}
    catch(error){setCallStatus(error.message||'Could not accept call.');closeCall();}
  }
  async function toggleMute(){if(!localStream)return;const next=!muted;localStream.getAudioTracks().forEach(track=>track.enabled=!next);setMuted(next);}
