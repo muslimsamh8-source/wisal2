@@ -90,7 +90,7 @@ const cleanupFunction = readFileSync(new URL('../supabase/functions/cleanup-expi
 
 test('expired story cleanup is service-role-only and deletes media before records', () => {
   assert.match(cleanupFunction, /bearer !== serviceRoleKey/);
-  assert.match(cleanupFunction, /\\.lte\\([\"']expires_at[\"'], now\\)/);
+  assert.match(cleanupFunction, /\.lte\(["']expires_at["'], now\)/);
   assert.ok(cleanupFunction.indexOf('admin.storage.from("stories").remove(paths)') < cleanupFunction.indexOf('admin.from("stories").delete()'));
   assert.match(cleanupFunction, /\.limit\(100\)/);
 });
