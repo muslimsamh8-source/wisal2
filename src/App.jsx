@@ -177,6 +177,13 @@ export default function App() {
   const [busy,setBusy] = useState(false);
   const [composer,setComposer] = useState('');
   const [postMediaFile,setPostMediaFile] = useState(null);
+  const [mediaEditorOpen,setMediaEditorOpen] = useState(false);
+  const [mediaReady,setMediaReady] = useState(false);
+  const [mediaFilter,setMediaFilter] = useState('none');
+  const [mediaRotation,setMediaRotation] = useState(0);
+  const [mediaRatio,setMediaRatio] = useState('original');
+  const mediaFilters = {none:'none',vivid:'saturate(1.45) contrast(1.08)',warm:'sepia(.22) saturate(1.2)',mono:'grayscale(1)',fade:'contrast(.88) brightness(1.08) saturate(.75)'};
+
   const [postMenuId,setPostMenuId] = useState(null);
   const [posting,setPosting] = useState(false);
   const [activeNav,setActiveNav] = useState('home');
@@ -274,17 +281,40 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  async function prepareEditedImage(file){
+    if(!file||!file.type.startsWith('image/'))return file;
+    const image=new Image();const source=URL.createObjectURL(file);
+    try{
+      await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=source});
+      const rotated=Math.abs(mediaRotation)%180===90;
+      const sw=rotated?image.height:image.width,sh=rotated?image.width:image.height;
+      let cropW=sw,cropH=sh;
+      if(mediaRatio==='1:1'){cropW=cropH=Math.min(sw,sh)}
+      else if(mediaRatio==='4:5'){cropW=Math.min(sw,sh*4/5);cropH=cropW*5/4}
+      else if(mediaRatio==='16:9'){cropH=Math.min(sh,sw*9/16);cropW=cropH*16/9}
+      const canvas=document.createElement('canvas');canvas.width=Math.round(cropW);canvas.height=Math.round(cropH);
+      const ctx=canvas.getContext('2d');ctx.save();ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(mediaRotation*Math.PI/180);
+      ctx.filter=mediaFilters[mediaFilter]||'none';
+      const scale=Math.max(canvas.width/(rotated?image.height:image.width),canvas.height/(rotated?image.width:image.height));
+      ctx.drawImage(image,-image.width*scale/2,-image.height*scale/2,image.width*scale,image.height*scale);ctx.restore();
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,file.type==='image/png'?'image/png':'image/jpeg',.92));
+      if(!blob)throw new Error('Could not process this image');
+      return new File([blob],file.name.replace(/\.[^.]+$/,'')+'-edited.'+(blob.type==='image/png'?'png':'jpg'),{type:blob.type});
+    }finally{URL.revokeObjectURL(source)}
+  }
+
   async function createPost(e) {
     e.preventDefault();
     if(!session?.user){setAuthOpen(true);return}
     if(!composer.trim()&&!postMediaFile)return;
+    if(postMediaFile&&!mediaReady){setMediaEditorOpen(true);return}
     if(postMediaFile&&!['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime'].includes(postMediaFile.type)){setMessage('Choose a JPG, PNG, WebP, MP4, WebM or MOV file.');return}
     if(postMediaFile&&postMediaFile.size>50*1024*1024){setMessage('Post media exceeds the 50 MB limit.');return}
     setPosting(true);let media_url=null,media_type=null,path=null;
     try{
-      if(postMediaFile){const safeName=postMediaFile.name.replace(/[^a-zA-Z0-9._-]/g,'_');path=session.user.id+'/'+Date.now()+'-'+safeName;const {error:uploadError}=await supabase.storage.from('posts').upload(path,postMediaFile,{contentType:postMediaFile.type,upsert:false});if(uploadError)throw uploadError;media_url=supabase.storage.from('posts').getPublicUrl(path).data.publicUrl;media_type=postMediaFile.type.startsWith('video/')?'video':'image'}
+      if(postMediaFile){const finalMedia=postMediaFile.type.startsWith('image/')?await prepareEditedImage(postMediaFile):postMediaFile;const safeName=finalMedia.name.replace(/[^a-zA-Z0-9._-]/g,'_');path=session.user.id+'/'+Date.now()+'-'+safeName;const {error:uploadError}=await supabase.storage.from('posts').upload(path,finalMedia,{contentType:finalMedia.type,upsert:false});if(uploadError)throw uploadError;media_url=supabase.storage.from('posts').getPublicUrl(path).data.publicUrl;media_type=finalMedia.type.startsWith('video/')?'video':'image'}
       const {error}=await supabase.from('posts').insert({user_id:session.user.id,content:composer.trim(),media_url,media_type});if(error)throw error;
-      setComposer('');setPostMediaFile(null);const input=document.getElementById('wisal-post-file');if(input)input.value='';await loadPosts();setMessage('Your post has been published.');
+      setComposer('');setPostMediaFile(null);setMediaReady(false);setMediaEditorOpen(false);const input=document.getElementById('wisal-post-file');if(input)input.value='';await loadPosts();setMessage('Your post has been published.');
     }catch(error){if(path)await supabase.storage.from('posts').remove([path]);setMessage('Could not publish post: '+(error.message||'Unknown error'))}finally{setPosting(false)}
   }
 
@@ -345,8 +375,8 @@ export default function App() {
 
         <section className="composer-card">
           <div className="composer-top"><Avatar name={displayName} url={profile?.avatar_url} size="lg"/><textarea value={composer} onChange={e=>setComposer(e.target.value)} placeholder={session?"What’s on your mind?":"Share your thoughts with the Wisal community…"} rows="2"/></div>
-          {postMediaFile&&<div className="post-file-preview">{postMediaFile.type.startsWith('video/')?'Video selected: ':'Image selected: '}{postMediaFile.name}<button type="button" onClick={()=>{setPostMediaFile(null);const input=document.getElementById('wisal-post-file');if(input)input.value=''}}>Remove</button></div>}
-          <div className="composer-bottom"><label className="composer-attach" htmlFor="wisal-post-file"><Icon name="plus"/> Photo / video</label><input id="wisal-post-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" onChange={e=>setPostMediaFile(e.target.files?.[0]||null)}/><span className="composer-hint">Like, share and more 🤍</span><button className="btn btn-primary" disabled={posting||(!composer.trim()&&!postMediaFile)} onClick={createPost}>{posting?'Publishing…':<><Icon name="send"/> Post</>}</button></div>
+          {postMediaFile&&<div className="post-file-preview">{postMediaFile.type.startsWith('video/')?'Video selected: ':'Image selected: '}{postMediaFile.name}<button type="button" onClick={()=>setMediaEditorOpen(true)}>Edit media</button><button type="button" onClick={()=>{setPostMediaFile(null);setMediaReady(false);const input=document.getElementById('wisal-post-file');if(input)input.value=''}}>Remove</button></div>}
+          <div className="composer-bottom"><label className="composer-attach" htmlFor="wisal-post-file"><Icon name="plus"/> Photo / video</label><input id="wisal-post-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" onChange={e=>{const file=e.target.files?.[0]||null;setPostMediaFile(file);setMediaReady(false);setMediaFilter('none');setMediaRotation(0);setMediaRatio('original');if(file)setMediaEditorOpen(true)}}/><span className="composer-hint">Like, share and more 🤍</span><button className="btn btn-primary" disabled={posting||(!composer.trim()&&!postMediaFile)||(!!postMediaFile&&!mediaReady)} onClick={createPost}>{posting?'Publishing…':<><Icon name="send"/> Post</>}</button></div>
         </section>
 
         <div className="feed-title"><h2>Latest posts</h2><span>See what's new</span></div>
@@ -377,6 +407,7 @@ export default function App() {
     {selectedStory&&<div className="modal-backdrop story-backdrop" onClick={()=>setSelectedStory(null)}><section className="story-viewer story-viewer-pro" onClick={e=>e.stopPropagation()}><div className="story-progress">{stories.filter(s=>s.user_id===selectedStory.user_id).map(s=><span key={s.id} className={s.id===selectedStory.id?'current':new Date(s.created_at)<new Date(selectedStory.created_at)?'done':''}><i/></span>)}</div><div className="story-viewer-head"><Avatar name={selectedStory.profiles?.display_name||selectedStory.profiles?.username} url={selectedStory.profiles?.avatar_url}/><div><b>{selectedStory.profiles?.display_name||selectedStory.profiles?.username||'Wisal member'}</b><small>{timeAgo(selectedStory.created_at)}</small></div><button className="story-close" onClick={()=>setSelectedStory(null)} aria-label="Close"><Icon name="close"/></button></div><button className="story-hit prev" aria-label="Previous story" onClick={()=>{const g=stories.filter(s=>s.user_id===selectedStory.user_id);const i=g.findIndex(s=>s.id===selectedStory.id);if(i>0)setSelectedStory(g[i-1])}}/><div className="story-media">{selectedStory.media_type==='video'?<video src={selectedStory.media_url} controls autoPlay playsInline/>:<img src={selectedStory.media_url} alt="Wisal story"/>}{selectedStory.caption&&<p>{selectedStory.caption}</p>}</div><button className="story-hit next" aria-label="Next story" onClick={()=>{const g=stories.filter(s=>s.user_id===selectedStory.user_id);const i=g.findIndex(s=>s.id===selectedStory.id);if(i<g.length-1)setSelectedStory(g[i+1]);else setSelectedStory(null)}}/></section></div>}
     {message&&<div className="toast" role="status"><span>{message}</span><button onClick={()=>setMessage('')}><Icon name="close"/></button></div>}
 
+    {mediaEditorOpen&&postMediaFile&&<div className="modal-backdrop media-editor-backdrop"><section className="media-editor" role="dialog" aria-modal="true" aria-label="Media editor"><header><button type="button" onClick={()=>setMediaEditorOpen(false)}>×</button><h2>Edit media</h2><button type="button" onClick={()=>{setMediaReady(true);setMediaEditorOpen(false)}}>Done</button></header><div className="media-editor-preview">{postMediaFile.type.startsWith('video/')?<video src={URL.createObjectURL(postMediaFile)} controls playsInline/>:<img src={URL.createObjectURL(postMediaFile)} alt="Media preview" style={{filter:mediaFilters[mediaFilter],transform:'rotate('+mediaRotation+'deg)',aspectRatio:mediaRatio==='original'?'auto':mediaRatio==='1:1'?'1 / 1':mediaRatio==='4:5'?'4 / 5':'16 / 9',objectFit:'cover'}}/>}</div>{postMediaFile.type.startsWith('image/')?<><div className="media-editor-tools"><span>Filters</span>{Object.keys(mediaFilters).map(f=><button type="button" className={mediaFilter===f?'active':''} onClick={()=>setMediaFilter(f)}>{f}</button>)}</div><div className="media-editor-tools"><span>Crop</span>{['original','1:1','4:5','16:9'].map(ratio=><button type="button" className={mediaRatio===ratio?'active':''} onClick={()=>setMediaRatio(ratio)}>{ratio}</button>)}<button type="button" onClick={()=>setMediaRotation(v=>(v+90)%360)}>↻ Rotate</button></div></>:<p className="media-editor-note">Preview your video here before posting. Video trimming and timeline editing are not available yet.</p>}<button className="btn btn-primary media-editor-done" type="button" onClick={()=>{setMediaReady(true);setMediaEditorOpen(false)}}>Use edited media</button></section></div>}
     {authOpen&&<div className="modal-backdrop" onClick={()=>setAuthOpen(false)}><section className="auth-modal instagram-auth" onClick={e=>e.stopPropagation()}><button className="modal-close" aria-label="Close" onClick={()=>setAuthOpen(false)}><Icon name="close"/></button><div className="auth-brand-lockup"><span className="auth-brand-icon">W</span><strong>Wisal</strong></div><h2>{authMode==='login'?'Log In to Wisal':'Create an account'}</h2><p className="auth-subtitle">{authMode==='login'?'Follow friends and share everyday moments.':'Join Wisal and start sharing your moments.'}</p><form onSubmit={handleAuth}>{authMode==='signup'&&<label>Username<input required value={username} onChange={e=>setUsername(e.target.value)} placeholder="Username" autoComplete="username"/></label>}<label>Email<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email" autoComplete="email"/></label><label>Password<input required minLength="6" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Password" autoComplete={authMode==='login'?'current-password':'new-password'}/></label><button className="btn btn-primary full auth-submit" disabled={busy}>{busy?'Please wait…':authMode==='login'?'Log In':'Sign up'}</button></form>{message&&<p className="auth-message">{message}</p>}<div className="auth-divider"><span>OR</span></div><div className="auth-switch">{authMode==='login'?"Don't have an account?":"Already have an account?"} <button onClick={()=>{setAuthMode(authMode==='login'?'signup':'login');setMessage('')}}>{authMode==='login'?'Create an account':'Log In'}</button></div><p className="auth-terms">By continuing, you agree to join the Wisal community.</p></section></div>}
   </div>;
 }
