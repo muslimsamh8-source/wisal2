@@ -26,7 +26,7 @@ $$;
 
 -- Verify every story row resolves to an existing Storage object before privatizing the bucket.
 -- The surrounding migration is transactional, so a mismatch rolls back URL conversion too.
-do $
+do $$
 begin
   if exists (
     select 1
@@ -39,7 +39,7 @@ begin
     raise exception 'One or more story records do not match an object in the stories bucket; refusing to make the bucket private.';
   end if;
 end;
-$;
+$$;
 
 update storage.buckets
 set public = false
