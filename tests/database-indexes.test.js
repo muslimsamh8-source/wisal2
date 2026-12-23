@@ -68,3 +68,8 @@ test('Wisal AI validates bounded requests before charging quota and restricts br
   assert.ok(wisalAi.indexOf('if (!Array.isArray(body?.messages))') < wisalAi.indexOf('consume_wisal_ai_quota'));
   assert.match(wisalAi, /AbortSignal\.timeout\(45000\)/);
 });
+
+test('conversation previews fetch the latest message per conversation', () => {
+  assert.match(wisalApp, /async function loadConversations\(\)[\s\S]*?\.eq\('conversation_id',conversation\.id\)[\s\S]*?\.order\('created_at',\{ascending:false\}\)[\s\S]*?\.limit\(1\)/);
+  assert.doesNotMatch(wisalApp, /\.in\('conversation_id',conversationIds\)[\s\S]*?\.limit\(200\)/);
+});
