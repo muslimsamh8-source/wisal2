@@ -1,8 +1,27 @@
--- Move story media behind signed URLs. Existing public URLs are converted to object paths
--- before the bucket is made private, so active stories remain readable by the updated client.
+-- Move story media behind signed URLs. Convert legacy public URLs before making the bucket private.
+do $$
+begin
+  if not exists (select 1 from storage.buckets where id = 'stories') then
+    raise exception 'The stories storage bucket does not exist; refusing to change story records.';
+  end if;
+end;
+$$;
+
 update public.stories
-set media_url = substring(media_url from '/storage/v1/object/public/stories/(.*)$')
+set media_url = substring(media_url from '/storage/v1/object/public/stories/([^?]+)')
 where media_url like '%/storage/v1/object/public/stories/%';
+
+-- Fail safely rather than making any unrecognized legacy URL inaccessible.
+do $$
+begin
+  if exists (
+    select 1 from public.stories
+    where media_url ~* '^https?://'
+  ) then
+    raise exception 'Some story media URLs could not be converted to object paths; inspect public.stories before retrying.';
+  end if;
+end;
+$$;
 
 update storage.buckets
 set public = false
