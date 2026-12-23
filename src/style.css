@@ -708,3 +708,27 @@ img,video{max-width:100%}
   .post-actions{padding-top:8px!important;gap:clamp(8px,2.8vw,15px)!important;flex-wrap:wrap}
   .action{min-height:30px;padding:4px 2px!important}
 }
+
+
+/* Wisal Creator media studio */
+.media-editor{width:min(100%,620px);max-height:min(94dvh,900px);overflow:auto;overscroll-behavior:contain}
+.media-editor>header>div{flex:1;text-align:center}
+.media-editor>header .eyebrow{font-size:9px;letter-spacing:.16em;color:var(--purple);font-weight:800}
+.media-editor>header h2{margin:2px 0 0;font-size:18px}
+.media-editor-preview{min-height:210px;max-height:48dvh}
+.media-editor-preview video{width:100%;max-height:48dvh;object-fit:contain}
+.media-editor-section-title{font-size:12px;font-weight:800;color:var(--ink);margin:16px 2px 2px}
+.media-editor-tools{padding:8px 0 2px}
+.media-editor-tools button{min-height:36px;padding:8px 14px}
+.media-trim-times{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:8px 2px}
+.media-trim-times label{display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--muted)}
+.media-trim-times b{color:var(--purple);font-size:13px}
+.media-trim-times input[type=range]{width:100%;accent-color:var(--purple);padding:0}
+.media-editor-note{margin:4px 0 2px}
+@media(max-width:700px){
+ .media-editor-backdrop{align-items:flex-end;padding:8px}
+ .media-editor{width:100%;max-height:calc(100dvh - 16px);border-radius:22px 22px 14px 14px;padding:13px}
+ .media-editor-preview{min-height:170px;max-height:40dvh}
+ .media-editor-preview video{max-height:40dvh}
+ .media-trim-times{gap:10px}
+}
