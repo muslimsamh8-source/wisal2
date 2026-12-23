@@ -155,6 +155,8 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
  const [localStream,setLocalStream]=useState(null);const [remoteStream,setRemoteStream]=useState(null);
  const [muted,setMuted]=useState(false);const [cameraOn,setCameraOn]=useState(true);
  const pcRef=useRef(null);const localVideoRef=useRef(null);const remoteVideoRef=useRef(null);const pendingIceRef=useRef([]);
+ const callModeRef=useRef(callMode);const incomingCallRef=useRef(incomingCall);
+ callModeRef.current=callMode;incomingCallRef.current=incomingCall;
  async function sendCallSignal(targetId,payload){
    const channel=supabase.channel('wisal-inbox:'+targetId+':'+selected?.conversation_id,{config:{private:true}});
    await new Promise((resolve,reject)=>{let settled=false;channel.subscribe(status=>{if(status==='SUBSCRIBED'&&!settled){settled=true;resolve()}if(status==='CHANNEL_ERROR'&&!settled){settled=true;reject(new Error('Could not connect to call signaling.'))}});});
@@ -164,7 +166,7 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
    if(pcRef.current){pcRef.current.ontrack=null;pcRef.current.onicecandidate=null;pcRef.current.close();pcRef.current=null;}
    setLocalStream(stream=>{stream?.getTracks().forEach(track=>track.stop());return null;});
    setRemoteStream(stream=>{stream?.getTracks().forEach(track=>track.stop());return null;});
-   setCallMode(null);setCallStatus('');setIncomingCall(null);setMuted(false);setCameraOn(true);pendingIceRef.current=[];
+   callModeRef.current=null;incomingCallRef.current=null;setCallMode(null);setCallStatus('');setIncomingCall(null);setMuted(false);setCameraOn(true);pendingIceRef.current=[];
  }
  async function getMedia(mode){
    if(!navigator.mediaDevices?.getUserMedia)throw new Error('Your browser does not support calls. Open Wisal using a modern browser over HTTPS.');
@@ -180,12 +182,12 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
  }
  async function startCall(mode){
    if(!selected||!me)return;
-   try{setCallMode(mode);setCallStatus('Calling…');const stream=await getMedia(mode);setLocalStream(stream);const pc=makePeer(stream,selected.id);const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendCallSignal(selected.id,{type:'offer',offer:pc.localDescription,mode,from:me,fromName:selected.name});}
+   try{callModeRef.current=mode;setCallMode(mode);setCallStatus('Calling…');const stream=await getMedia(mode);setLocalStream(stream);const pc=makePeer(stream,selected.id);const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendCallSignal(selected.id,{type:'offer',offer:pc.localDescription,mode,from:me,fromName:selected.name});}
    catch(error){setCallStatus(error.message||'Could not start call.');closeCall();}
  }
  async function acceptCall(){
    if(!incomingCall)return;
-   try{const call=incomingCall;setCallMode(call.mode);setCallStatus('Connecting…');const stream=await getMedia(call.mode);setLocalStream(stream);const pc=makePeer(stream,call.from);await pc.setRemoteDescription(new RTCSessionDescription(call.offer));for(const candidate of pendingIceRef.current.splice(0))await pc.addIceCandidate(new RTCIceCandidate(candidate));const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendCallSignal(call.from,{type:'answer',answer:pc.localDescription});setIncomingCall(null);}
+   try{const call=incomingCall;incomingCallRef.current=null;callModeRef.current=call.mode;setCallMode(call.mode);setCallStatus('Connecting…');const stream=await getMedia(call.mode);setLocalStream(stream);const pc=makePeer(stream,call.from);await pc.setRemoteDescription(new RTCSessionDescription(call.offer));for(const candidate of pendingIceRef.current.splice(0))await pc.addIceCandidate(new RTCIceCandidate(candidate));const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendCallSignal(call.from,{type:'answer',answer:pc.localDescription});setIncomingCall(null);}
    catch(error){setCallStatus(error.message||'Could not accept call.');closeCall();}
  }
  async function toggleMute(){if(!localStream)return;const next=!muted;localStream.getAudioTracks().forEach(track=>track.enabled=!next);setMuted(next);}
@@ -194,7 +196,7 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
    if(!selected?.conversation_id||!me)return;
    const channel=supabase.channel('wisal-inbox:'+me+':'+selected.conversation_id,{config:{private:true}});
    channel.on('broadcast',{event:'signal'},async({payload})=>{try{
-     if(payload.type==='offer'&&!callMode&&!incomingCall){setIncomingCall(payload);setCallStatus('Incoming '+payload.mode+' call');}
+     if(payload.type==='offer'&&!callModeRef.current&&!incomingCallRef.current){incomingCallRef.current=payload;setIncomingCall(payload);setCallStatus('Incoming '+payload.mode+' call');}
      else if(payload.type==='answer'&&pcRef.current){await pcRef.current.setRemoteDescription(new RTCSessionDescription(payload.answer));for(const candidate of pendingIceRef.current.splice(0))await pcRef.current.addIceCandidate(new RTCIceCandidate(candidate));}
      else if(payload.type==='ice'&&pcRef.current){if(pcRef.current.remoteDescription)await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));else pendingIceRef.current.push(payload.candidate);}
      else if(payload.type==='hangup')closeCall();
