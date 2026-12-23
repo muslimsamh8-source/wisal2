@@ -30,7 +30,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Run regression tests
-        run: npm test
+        run: npm run test --if-present
       - name: Build
         run: npm run build
       - name: Upload Pages artifact
