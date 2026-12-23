@@ -221,7 +221,7 @@ export default function App() {
   useEffect(() => { loadPosts(); },[session]);
   useEffect(()=>{if(profile)setProfileDraft({username:profile.username||'',display_name:profile.display_name||'',bio:profile.bio||''})},[profile]);
   useEffect(()=>{if(activeNav==='home')loadPeople();if(!session?.user)return;if(activeNav==='heart')loadNotifications();if(activeNav==='send'){loadConversations();loadPeople()}},[activeNav,session]);
-  useEffect(()=>{if(session?.user?.id){loadFollowStats();loadSavedPosts();}else{setFollowStats({followers:0,following:0});setSavedPostIds([]);setSavedPosts([])}},[session?.user?.id]);
+  useEffect(()=>{if(session?.user?.id){loadFollowStats();loadSavedPosts();loadNotifications();}else{setFollowStats({followers:0,following:0});setSavedPostIds([]);setSavedPosts([]);setNotifications([]);setUnreadNotificationCount(0)}},[session?.user?.id]);
   useEffect(()=>{if(activeNav==='saved'&&session?.user?.id)loadSavedPosts();},[activeNav,session?.user?.id]);
   useEffect(()=>{if(!session?.user?.id)return;const channel=supabase.channel('notifications-'+session.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:'user_id=eq.'+session.user.id},()=>{loadNotifications()}).subscribe();return()=>{supabase.removeChannel(channel)}},[session?.user?.id]);
   useEffect(()=>{loadStories();},[]);
