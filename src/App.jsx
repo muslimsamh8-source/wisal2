@@ -25,12 +25,17 @@ function ReelsView({session,onMessage,onRequireAuth}) {
 
   async function loadReels() {
     setLoading(true);
-    const {data,error} = await supabase.from('reels')
-      .select('id,user_id,video_url,caption,created_at,profiles!reels_user_id_fkey(username,display_name,avatar_url),reel_likes(user_id),reel_comments(id,content,created_at,profiles!reel_comments_user_id_fkey(username))')
-      .order('created_at',{ascending:false}).limit(30);
-    if(error) onMessage('Could not load Reels: '+error.message);
-    setReels(data||[]);
-    setLoading(false);
+    try {
+      const {data,error} = await supabase.from('reels')
+        .select('id,user_id,video_url,caption,created_at,profiles!reels_user_id_fkey(username,display_name,avatar_url),reel_likes(user_id),reel_comments(id,content,created_at,profiles!reel_comments_user_id_fkey(username))')
+        .order('created_at',{ascending:false}).limit(30);
+      if(error) throw error;
+      setReels(data||[]);
+    } catch(error) {
+      onMessage('Could not load Reels: '+(error.message||'Please try again.'));
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(()=>{loadReels();},[]);
@@ -63,21 +68,31 @@ function ReelsView({session,onMessage,onRequireAuth}) {
     if(!session?.user){onRequireAuth();return;}
     const liked=reel.reel_likes?.some(item=>item.user_id===session.user.id);
     setBusyLike(v=>({...v,[reel.id]:true}));
-    const result=liked
-      ? await supabase.from('reel_likes').delete().eq('reel_id',reel.id).eq('user_id',session.user.id)
-      : await supabase.from('reel_likes').insert({reel_id:reel.id,user_id:session.user.id});
-    setBusyLike(v=>({...v,[reel.id]:false}));
-    if(result.error) onMessage('Could not update like: '+result.error.message);
-    else await loadReels();
+    try {
+      const result=liked
+        ? await supabase.from('reel_likes').delete().eq('reel_id',reel.id).eq('user_id',session.user.id)
+        : await supabase.from('reel_likes').insert({reel_id:reel.id,user_id:session.user.id});
+      if(result.error) throw result.error;
+      await loadReels();
+    } catch(error) {
+      onMessage('Could not update like: '+(error.message||'Please try again.'));
+    } finally {
+      setBusyLike(v=>({...v,[reel.id]:false}));
+    }
   }
 
   async function addReelComment(reel) {
     if(!session?.user){onRequireAuth();return;}
     const content=(commentText[reel.id]||'').trim();
     if(!content)return;
-    const {error}=await supabase.from('reel_comments').insert({reel_id:reel.id,user_id:session.user.id,content});
-    if(error) onMessage('Could not send comment: '+error.message);
-    else {setCommentText(v=>({...v,[reel.id]:''}));await loadReels();}
+    try {
+      const {error}=await supabase.from('reel_comments').insert({reel_id:reel.id,user_id:session.user.id,content});
+      if(error) throw error;
+      setCommentText(v=>({...v,[reel.id]:''}));
+      await loadReels();
+    } catch(error) {
+      onMessage('Could not send comment: '+(error.message||'Please try again.'));
+    }
   }
 
   return <section className="reels-page">
@@ -334,6 +349,7 @@ export default function App() {
   const [selectedChat,setSelectedChat]=useState(null);
   const [chatMessages,setChatMessages]=useState([]);
   const [chatDraft,setChatDraft]=useState('');
+  const openingChatsRef=useRef(new Set());
   const [profileDraft,setProfileDraft]=useState({username:'',display_name:'',bio:''});
   const [savingProfile,setSavingProfile]=useState(false);
   const [avatarUploading,setAvatarUploading]=useState(false);
@@ -372,7 +388,13 @@ export default function App() {
   useEffect(()=>{if(!session?.user?.id)return;const channel=supabase.channel('notifications-'+session.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:'user_id=eq.'+session.user.id},()=>{loadNotifications()}).subscribe();return()=>{supabase.removeChannel(channel)}},[session?.user?.id]);
   useEffect(()=>{loadStories();},[]);
   useEffect(()=>{if(!storyFile){setStoryPreviewUrl('');return;}const url=URL.createObjectURL(storyFile);setStoryPreviewUrl(url);return()=>URL.revokeObjectURL(url)},[storyFile]);
-  useEffect(()=>{if(!selectedStory)return;const group=stories.filter(s=>s.user_id===selectedStory.user_id);const index=group.findIndex(s=>s.id===selectedStory.id);const timer=window.setTimeout(()=>setSelectedStory(index>=0&&index<group.length-1?group[index+1]:null),selectedStory.media_type==='video'?15000:6000);return()=>window.clearTimeout(timer)},[selectedStory,stories]);
+  useEffect(()=>{
+    if(!selectedStory||selectedStory.media_type==='video')return;
+    const group=stories.filter(s=>s.user_id===selectedStory.user_id);
+    const index=group.findIndex(s=>s.id===selectedStory.id);
+    const timer=window.setTimeout(()=>setSelectedStory(index>=0&&index<group.length-1?group[index+1]:null),6000);
+    return()=>window.clearTimeout(timer);
+  },[selectedStory,stories]);
   useEffect(()=>{if(activeNav==='search')loadPeople(searchTerm);},[searchTerm,activeNav]);
   useEffect(()=>{if(!selectedChat?.conversation_id)return;const channel=supabase.channel('chat-'+selectedChat.conversation_id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+selectedChat.conversation_id},payload=>{setChatMessages(current=>current.some(m=>m.id===payload.new.id)?current:[...current,payload.new])}).subscribe();return()=>{supabase.removeChannel(channel)}},[selectedChat?.conversation_id]);
   async function loadFollowStats(){if(!session?.user?.id)return;const uid=session.user.id;const [followers,following]=await Promise.all([supabase.from('follows').select('*',{count:'exact',head:true}).eq('following_id',uid),supabase.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',uid)]);if(followers.error||following.error){setMessage('Could not load follow counts.');return}setFollowStats({followers:followers.count||0,following:following.count||0})}
@@ -386,7 +408,45 @@ export default function App() {
   async function loadNotifications(){const {data,error}=await supabase.from('notifications').select('id,type,created_at,read_at,actor:profiles!notifications_actor_id_fkey(username,display_name)').order('created_at',{ascending:false}).limit(50);if(error)setMessage(error.message);else{setNotifications(data||[]);setUnreadNotificationCount((data||[]).filter(n=>!n.read_at).length)}}
   async function markNotificationsRead(){if(!session?.user?.id)return;const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',session.user.id).is('read_at',null);if(error){setMessage('Could not mark notifications as read: '+error.message);return}await loadNotifications()}
   async function loadConversations(){const {data,error}=await supabase.from('conversations').select('id,user_one,user_two').or('user_one.eq.'+session.user.id+',user_two.eq.'+session.user.id);if(error){setMessage(error.message);return}const rows=data||[],ids=rows.map(x=>x.user_one===session.user.id?x.user_two:x.user_one),conversationIds=rows.map(x=>x.id);const [{data:ps},{data:messages}]=await Promise.all([ids.length?supabase.from('profiles').select('id,username,display_name,avatar_url').in('id',ids):Promise.resolve({data:[]}),conversationIds.length?supabase.from('messages').select('id,conversation_id,content,created_at,sender_id').in('conversation_id',conversationIds).order('created_at',{ascending:false}).limit(200):Promise.resolve({data:[]})]);const latest=new Map();(messages||[]).forEach(m=>{if(!latest.has(m.conversation_id))latest.set(m.conversation_id,m)});setConversations(rows.map(x=>{const last=latest.get(x.id);return {...x,contact:(ps||[]).find(p=>p.id===(x.user_one===session.user.id?x.user_two:x.user_one)),lastMessage:last?.content||'',lastMessageAt:last?.created_at||x.created_at}}).sort((a,b)=>new Date(b.lastMessageAt)-new Date(a.lastMessageAt)))}
-  async function openChat(p){if(!p){setSelectedChat(null);setChatMessages([]);return}if(!session?.user){setAuthMode('login');setAuthOpen(true);return}if(!p.id||p.id===session.user.id){setMessage('You cannot message your own account.');return}setActiveNav('send');setMessage('');try{const uid=session.user.id;const {data:matches,error:lookupError}=await supabase.from('conversations').select('id,user_one,user_two,created_at').or('user_one.eq.'+uid+',user_two.eq.'+uid).order('created_at',{ascending:false}).limit(100);if(lookupError)throw lookupError;let conv=(matches||[]).find(c=>(c.user_one===uid&&c.user_two===p.id)||(c.user_two===uid&&c.user_one===p.id));if(!conv){const {data,error}=await supabase.from('conversations').insert({user_one:uid,user_two:p.id}).select('id,user_one,user_two,created_at').single();if(error)throw error;conv=data}setSelectedChat({...p,conversation_id:conv.id,name:p.display_name||p.username||'Wisal member'});const {data,error}=await supabase.from('messages').select('id,sender_id,content,created_at').eq('conversation_id',conv.id).order('created_at',{ascending:true});if(error)throw error;setChatMessages(data||[]);await loadConversations()}catch(error){setMessage('Could not open chat: '+(error.message||'Please try again.'))}}
+  async function openChat(p){
+    if(!p){setSelectedChat(null);setChatMessages([]);return;}
+    if(!session?.user){setAuthMode('login');setAuthOpen(true);return;}
+    if(!p.id||p.id===session.user.id){setMessage('You cannot message your own account.');return;}
+    if(openingChatsRef.current.has(p.id))return;
+    openingChatsRef.current.add(p.id);
+    setActiveNav('send');setMessage('');
+    const uid=session.user.id;
+    const pairFilter='and(user_one.eq.'+uid+',user_two.eq.'+p.id+'),and(user_one.eq.'+p.id+',user_two.eq.'+uid+')';
+    try {
+      const findConversation=()=>supabase.from('conversations')
+        .select('id,user_one,user_two,created_at')
+        .or(pairFilter).order('created_at',{ascending:false}).limit(1);
+      const {data:matches,error:lookupError}=await findConversation();
+      if(lookupError)throw lookupError;
+      let conv=matches?.[0];
+      if(!conv){
+        const {data,error}=await supabase.from('conversations')
+          .insert({user_one:uid,user_two:p.id})
+          .select('id,user_one,user_two,created_at').single();
+        if(error){
+          // A concurrent opener may have created the pair first. Re-read before failing.
+          const {data:recovered,error:recoveryError}=await findConversation();
+          if(recoveryError||!recovered?.length)throw error;
+          conv=recovered[0];
+        } else conv=data;
+      }
+      setSelectedChat({...p,conversation_id:conv.id,name:p.display_name||p.username||'Wisal member'});
+      const {data,error}=await supabase.from('messages').select('id,sender_id,content,created_at')
+        .eq('conversation_id',conv.id).order('created_at',{ascending:true});
+      if(error)throw error;
+      setChatMessages(data||[]);
+      await loadConversations();
+    } catch(error) {
+      setMessage('Could not open chat: '+(error.message||'Please try again.'));
+    } finally {
+      openingChatsRef.current.delete(p.id);
+    }
+  }
   async function sendChat(e){e.preventDefault();const content=chatDraft.trim();if(!content||!selectedChat||!session?.user)return;const {data,error}=await supabase.from('messages').insert({conversation_id:selectedChat.conversation_id,sender_id:session.user.id,content}).select('id,sender_id,content,created_at').single();if(error)setMessage(error.message);else{setChatDraft('');setChatMessages(current=>current.some(m=>m.id===data.id)?current:[...current,data]);await loadConversations()}}
   async function openProfile(id){if(!id)return;if(id===session?.user?.id){setActiveNav('user');return}setActiveNav('public-profile');setViewedProfile(null);setViewedProfilePosts([]);setViewedProfileReels([]);setViewedProfileTab('posts');const [profileResult,postsResult,reelsResult,followersResult,followingResult,relationResult]=await Promise.all([supabase.from('profiles').select('*').eq('id',id).maybeSingle(),supabase.from('posts').select('id,user_id,content,media_url,media_type,created_at,likes(user_id),comments(id)').eq('user_id',id).order('created_at',{ascending:false}).limit(60),supabase.from('reels').select('id,user_id,video_url,caption,created_at,reel_likes(user_id),reel_comments(id)').eq('user_id',id).order('created_at',{ascending:false}).limit(60),supabase.from('follows').select('*',{count:'exact',head:true}).eq('following_id',id),supabase.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',id),session?.user?.id?supabase.from('follows').select('follower_id').eq('follower_id',session.user.id).eq('following_id',id).maybeSingle():Promise.resolve({data:null,error:null})]);if(profileResult.error||!profileResult.data){setMessage('Could not load profile: '+(profileResult.error?.message||'Profile not found'));setActiveNav('home');return}if(postsResult.error)setMessage('Could not load user posts: '+postsResult.error.message);if(reelsResult.error)setMessage('Could not load user Reels: '+reelsResult.error.message);setViewedProfile(profileResult.data);setViewedProfilePosts(postsResult.data||[]);setViewedProfileReels(reelsResult.data||[]);setViewedProfileStats({followers:followersResult.count||0,following:followingResult.count||0});setViewedProfileFollowed(!!relationResult.data)}
   async function toggleViewedProfileFollow(){if(!viewedProfile)return;if(!session?.user){setAuthMode('login');setAuthOpen(true);return}const was=viewedProfileFollowed;const {error}=was?await supabase.from('follows').delete().eq('follower_id',session.user.id).eq('following_id',viewedProfile.id):await supabase.from('follows').insert({follower_id:session.user.id,following_id:viewedProfile.id});if(error){setMessage('Could not update follow: '+error.message);return}setViewedProfileFollowed(!was);setViewedProfileStats(v=>({...v,followers:Math.max(0,v.followers+(was?-1:1))}));if(!was){const {error:noticeError}=await supabase.from('notifications').insert({user_id:viewedProfile.id,actor_id:session.user.id,type:'follow'});if(noticeError)setMessage('Followed, but could not send notification.')}}
@@ -588,7 +648,11 @@ export default function App() {
     {activeCallUi&&(activeNav!=='send'||!selectedChat)&&<div className="modal-backdrop wisal-global-call"><section className="wisal-call-panel" onClick={e=>e.stopPropagation()}><div className="wisal-call-videos">{activeCallUi.callMode==='video'&&<><video ref={globalRemoteVideoRef} autoPlay playsInline className="wisal-remote-video"/><video ref={globalLocalVideoRef} autoPlay muted playsInline className="wisal-local-video"/></>}{activeCallUi.callMode==='audio'&&<div className="wisal-audio-avatar"><Avatar name={displayName} url={profile?.avatar_url} size="xl"/></div>}</div><b>{activeCallUi.callMode==='video'?'Video call':'Voice call'}</b><span>{activeCallUi.callStatus||'Connecting…'}</span><div className="wisal-call-controls">{activeCallUi.callMode==='video'&&<button onClick={activeCallUi.toggleCamera}>{activeCallUi.cameraOn?'Camera off':'Camera on'}</button>}<button onClick={activeCallUi.toggleMute}>{activeCallUi.muted?'Unmute':'Mute'}</button><button className="decline" onClick={activeCallUi.endCall}>End call</button></div></section></div>}
     {incomingCallPrompt&&(activeNav!=='send'||!selectedChat)&&<div className="modal-backdrop wisal-global-incoming" onClick={()=>incomingCallPrompt.decline()}><section className="wisal-call-panel" onClick={e=>e.stopPropagation()}><div className="wisal-call-avatar"><Avatar name={incomingCallPrompt.call.fromName||'Wisal member'} size="xl"/></div><b>Incoming {incomingCallPrompt.call.mode==='video'?'video':'voice'} call</b><span>{incomingCallPrompt.call.fromName||'Wisal member'}</span><div className="wisal-call-controls"><button className="accept" onClick={()=>incomingCallPrompt.accept()}>Accept</button><button className="decline" onClick={()=>incomingCallPrompt.decline()}>Decline</button></div></section></div>}
     {followListMode&&<div className="modal-backdrop" onClick={()=>setFollowListMode(null)}><section className="follow-list-modal" onClick={e=>e.stopPropagation()}><div className="follow-list-heading"><h2>{followListMode==='followers'?'Followers':'Following'}</h2><button className="modal-close" onClick={()=>setFollowListMode(null)} aria-label="Close"><Icon name="close"/></button></div>{followListLoading?<div className="loading-card">Loading…</div>:followList.length===0?<p className="empty-state">No {followListMode} yet.</p>:followList.map(person=><div className="person-row" key={person.id}><Avatar name={person.display_name||person.username} url={person.avatar_url}/><div><b>{person.display_name||person.username||'Wisal member'}</b><small>@{person.username||'wisal_member'}</small></div><button onClick={()=>{setActiveNav('send');openChat(person);setFollowListMode(null)}}>Message</button></div>)}</section></div>}
-    {selectedStory&&<div className="modal-backdrop story-backdrop" onClick={()=>setSelectedStory(null)}><section className="story-viewer story-viewer-pro" onClick={e=>e.stopPropagation()}><div className="story-progress">{stories.filter(s=>s.user_id===selectedStory.user_id).map(s=><span key={s.id} className={s.id===selectedStory.id?'current':new Date(s.created_at)<new Date(selectedStory.created_at)?'done':''}><i/></span>)}</div><div className="story-viewer-head"><Avatar name={selectedStory.profiles?.display_name||selectedStory.profiles?.username} url={selectedStory.profiles?.avatar_url}/><div><b>{selectedStory.profiles?.display_name||selectedStory.profiles?.username||'Wisal member'}</b><small>{timeAgo(selectedStory.created_at)}</small></div><button className="story-close" onClick={()=>setSelectedStory(null)} aria-label="Close"><Icon name="close"/></button></div><button className="story-hit prev" aria-label="Previous story" onClick={()=>{const g=stories.filter(s=>s.user_id===selectedStory.user_id);const i=g.findIndex(s=>s.id===selectedStory.id);if(i>0)setSelectedStory(g[i-1])}}/><div className="story-media">{selectedStory.media_type==='video'?<video src={selectedStory.media_url} controls autoPlay playsInline/>:<img src={selectedStory.media_url} alt="Wisal story"/>}{selectedStory.caption&&<p>{selectedStory.caption}</p>}</div><button className="story-hit next" aria-label="Next story" onClick={()=>{const g=stories.filter(s=>s.user_id===selectedStory.user_id);const i=g.findIndex(s=>s.id===selectedStory.id);if(i<g.length-1)setSelectedStory(g[i+1]);else setSelectedStory(null)}}/></section></div>}
+    {selectedStory&&<div className="modal-backdrop story-backdrop" onClick={()=>setSelectedStory(null)}><section className="story-viewer story-viewer-pro" onClick={e=>e.stopPropagation()}><div className="story-progress">{stories.filter(s=>s.user_id===selectedStory.user_id).map(s=><span key={s.id} className={s.id===selectedStory.id?'current':new Date(s.created_at)<new Date(selectedStory.created_at)?'done':''}><i/></span>)}</div><div className="story-viewer-head"><Avatar name={selectedStory.profiles?.display_name||selectedStory.profiles?.username} url={selectedStory.profiles?.avatar_url}/><div><b>{selectedStory.profiles?.display_name||selectedStory.profiles?.username||'Wisal member'}</b><small>{timeAgo(selectedStory.created_at)}</small></div><button className="story-close" onClick={()=>setSelectedStory(null)} aria-label="Close"><Icon name="close"/></button></div><button className="story-hit prev" aria-label="Previous story" onClick={()=>{const g=stories.filter(s=>s.user_id===selectedStory.user_id);const i=g.findIndex(s=>s.id===selectedStory.id);if(i>0)setSelectedStory(g[i-1])}}/><div className="story-media">{selectedStory.media_type==='video'?<video src={selectedStory.media_url} controls autoPlay playsInline onEnded={()=>{
+        const group=stories.filter(s=>s.user_id===selectedStory.user_id);
+        const index=group.findIndex(s=>s.id===selectedStory.id);
+        setSelectedStory(index>=0&&index<group.length-1?group[index+1]:null);
+      }}/>:<img src={selectedStory.media_url} alt="Wisal story"/>}{selectedStory.caption&&<p>{selectedStory.caption}</p>}</div><button className="story-hit next" aria-label="Next story" onClick={()=>{const g=stories.filter(s=>s.user_id===selectedStory.user_id);const i=g.findIndex(s=>s.id===selectedStory.id);if(i<g.length-1)setSelectedStory(g[i+1]);else setSelectedStory(null)}}/></section></div>}
     {message&&<div className="toast" role="status"><span>{message}</span><button onClick={()=>setMessage('')}><Icon name="close"/></button></div>}
 
     {storyFile&&<div className="modal-backdrop story-creator-backdrop" onClick={()=>{setStoryFile(null);setStoryCaption('')}}><form className="story-creator" onClick={e=>e.stopPropagation()} onSubmit={publishStory}><header><button type="button" onClick={()=>{setStoryFile(null);setStoryCaption('')}} aria-label="Close">×</button><div><span>WISAL STORY</span><b>Preview & share</b></div><small>{storyFile.type.startsWith('video/')?'VIDEO':'PHOTO'}</small></header><div className="story-creator-preview">{storyFile.type.startsWith('video/')?<video src={storyPreviewUrl} controls playsInline/>:<img src={storyPreviewUrl} alt="Story preview"/>}{storyCaption&&<p>{storyCaption}</p>}</div><div className="story-creator-tools"><label htmlFor="wisal-story-caption">Add text to your story</label><textarea id="wisal-story-caption" value={storyCaption} onChange={e=>setStoryCaption(e.target.value)} placeholder="Write something… use emojis too" maxLength="180" rows="2"/><small>{storyCaption.length}/180 · visible for 24 hours</small></div><footer><button type="button" className="btn btn-outline" onClick={()=>{setStoryFile(null);setStoryCaption('');const input=document.getElementById('wisal-story-file');if(input)input.value=''}}>Discard</button><button type="submit" className="btn btn-primary" disabled={storyBusy}>{storyBusy?'Sharing…':'Share to story ↗'}</button></footer></form></div>}
