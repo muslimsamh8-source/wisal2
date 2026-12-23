@@ -546,3 +546,21 @@ button.nav-item,
 .public-profile-tabs>button {
   border-radius: 999px !important;
 }
+
+
+/* In-chat voice and video calling */
+.wa-chat-head{display:flex;align-items:center;gap:10px}
+.wa-call-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.wa-call-actions button{width:38px;height:38px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.82);border-radius:50%;color:var(--purple);background:rgba(255,255,255,.58);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 4px 14px rgba(65,48,105,.09);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.wa-call-actions svg{width:18px;height:18px}
+.wisal-call-panel{position:relative;z-index:3;margin:10px;padding:16px;border:1px solid rgba(255,255,255,.75);border-radius:20px;background:linear-gradient(145deg,rgba(247,244,255,.96),rgba(232,225,250,.94));box-shadow:0 8px 28px rgba(55,39,91,.12);display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center}
+.wisal-call-panel>span{font-size:12px;color:var(--muted)}
+.wisal-call-avatar,.wisal-audio-avatar{padding:12px}
+.wisal-call-videos{position:relative;width:100%;min-height:190px;max-height:44vh;display:grid;place-items:center;overflow:hidden;border-radius:16px;background:#171321}
+.wisal-remote-video{width:100%;height:100%;max-height:44vh;object-fit:cover}
+.wisal-local-video{position:absolute;right:10px;top:10px;width:clamp(76px,22%,120px);aspect-ratio:3/4;object-fit:cover;border:2px solid rgba(255,255,255,.9);border-radius:12px;background:#272333}
+.wisal-call-controls{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin-top:5px}
+.wisal-call-controls button{min-height:38px;padding:8px 16px;border:1px solid rgba(255,255,255,.82);border-radius:999px;background:rgba(255,255,255,.72);color:var(--purple);font-weight:650}
+.wisal-call-controls .accept{background:linear-gradient(135deg,#39b879,#22975f);color:#fff}
+.wisal-call-controls .decline{background:linear-gradient(135deg,#f16d79,#d9475b);color:#fff}
+@media(max-width:700px){.wa-call-actions{gap:6px}.wa-call-actions button{width:35px;height:35px}.wisal-call-panel{margin:8px;padding:12px}.wisal-call-videos{min-height:160px}}
