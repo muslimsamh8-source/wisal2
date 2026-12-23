@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
 
-const demoPosts = [
-  { id: 'demo-1', content: 'أحياناً أجمل اللحظات هي أبسطها… فنجان قهوة وهدوء ☕', created_at: new Date(Date.now()-1000*60*18).toISOString(), profiles: { username: 'daily.mood', display_name: 'مساحة هادئة', avatar_url: null }, likes: [{user_id:'a'},{user_id:'b'},{user_id:'c'}], comments: [{id:'c1',content:'فعلاً 🤍',profiles:{username:'noor'}}], demo: true },
-  { id: 'demo-2', content: 'كل خطوة صغيرة تقرّبك من المكان الذي تحلم به. لا تستعجل الطريق. ✨', created_at: new Date(Date.now()-1000*60*90).toISOString(), profiles: { username: 'inspire.me', display_name: 'إلهام اليوم', avatar_url: null }, likes: [{user_id:'a'},{user_id:'b'}], comments: [], demo: true }
-];
 const stories = [
   {name:'قصتك', initials:'+', own:true}, {name:'نور', initials:'ن', color:'peach'}, {name:'ليان', initials:'ل', color:'blue'}, {name:'عمر', initials:'ع', color:'green'}, {name:'سارة', initials:'س', color:'pink'}, {name:'ياسر', initials:'ي', color:'gold'}
 ];
@@ -114,17 +110,6 @@ function ReelsView({session,onMessage,onRequireAuth}) {
   </section>;
 }
 
-function FeaturePlaceholder({activeNav,onNavigate,session,profile,onRequireAuth}) {
-  const labels={search:['استكشف','قريباً ستظهر هنا المنشورات والحسابات التي يمكنك اكتشافها.'],send:['الرسائل','ستتمكن من بدء المحادثات ومتابعة رسائلك هنا.'],heart:['الإشعارات','ستظهر هنا تنبيهات الإعجابات والتعليقات والمتابعة.'],profile:['ملفك الشخصي','ستتمكن من تعديل بياناتك وصورتك وإدارة منشوراتك هنا.']};
-  const [title,description]=labels[activeNav]||labels.search;
-  return <section className="feature-placeholder">
-    <div className="welcome-orb">و</div><span className="eyebrow">وِصال</span><h2>{title}</h2><p>{description}</p>
-    {activeNav==='profile'&&!session?.user?<button className="btn btn-primary" onClick={onRequireAuth}>تسجيل الدخول</button>:null}
-    {activeNav==='profile'&&session?.user?<div className="profile-preview"><strong>{profile?.display_name||profile?.username||session.user.email}</strong><span>@{profile?.username||'عضو_وصال'}</span></div>:null}
-    <button className="btn btn-outline" onClick={()=>onNavigate('home')}>العودة للرئيسية</button>
-  </section>;
-}
-
 function Icon({name}) {
   const paths = {
     home:<><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
@@ -202,8 +187,8 @@ export default function App() {
     const {data,error} = await supabase.from('posts')
       .select('id,user_id,content,media_url,media_type,created_at,profiles(username,display_name,avatar_url),likes(user_id),comments(id,content,created_at,profiles(username))')
       .order('created_at',{ascending:false}).limit(30);
-    if (!error && data) setPosts(data.length ? data : demoPosts);
-    else setPosts(demoPosts);
+    if (error) { setPosts([]); setMessage('تعذّر تحميل المنشورات: '+error.message); }
+    else setPosts(data||[]);
     setLoading(false);
   }
 
@@ -281,7 +266,7 @@ export default function App() {
       <main className="feed-column">
         <section className="welcome-row"><div><span className="eyebrow">مساحة تجمعنا</span><h1>أهلاً بك في وِصال <span>✦</span></h1><p>شارك لحظتك، واكتشف حكايات الآخرين.</p></div><div className="welcome-orb">و</div></section>
 
-        {activeNav==='reels' ? <ReelsView onMessage={setMessage} session={session}/> : activeNav==='search' ? <ExploreView people={people} term={searchTerm} setTerm={setSearchTerm} onFollow={followPerson} onChat={openChat}/> : activeNav==='heart' ? <NotificationsView items={notifications}/> : activeNav==='send' ? <MessagesView people={people} conversations={conversations} selected={selectedChat} items={chatMessages} draft={chatDraft} setDraft={setChatDraft} onSelect={openChat} onSend={sendChat} me={session?.user?.id}/> : activeNav==='user' ? (session ? <ProfileView draft={profileDraft} setDraft={setProfileDraft} onSave={saveProfile} busy={savingProfile} email={session.user.email}/> : <section className='page-panel'>سجّل الدخول لعرض ملفك الشخصي.</section>) : <><section className="stories-card">
+        {activeNav==='reels' ? <ReelsView onMessage={setMessage} session={session} onRequireAuth={()=>{setAuthMode('login');setAuthOpen(true)}}/> : activeNav==='search' ? <ExploreView people={people} term={searchTerm} setTerm={setSearchTerm} onFollow={followPerson} onChat={openChat}/> : activeNav==='heart' ? <NotificationsView items={notifications}/> : activeNav==='send' ? <MessagesView people={people} conversations={conversations} selected={selectedChat} items={chatMessages} draft={chatDraft} setDraft={setChatDraft} onSelect={openChat} onSend={sendChat} me={session?.user?.id}/> : activeNav==='user' ? (session ? <ProfileView draft={profileDraft} setDraft={setProfileDraft} onSave={saveProfile} busy={savingProfile} email={session.user.email}/> : <section className='page-panel'>سجّل الدخول لعرض ملفك الشخصي.</section>) : <><section className="stories-card">
           <div className="section-heading"><h2>القصص</h2><button onClick={()=>setMessage('ميزة القصص قيد التجهيز.')}>عرض الكل</button></div>
           <div className="stories-list">{stories.map((s,i)=><button key={s.name} className="story" onClick={()=>s.own?(!session?setAuthOpen(true):setMessage('إضافة القصص ستكون متاحة قريباً.')):setMessage('القصص ستكون متاحة قريباً.')}><span className={`story-ring ${s.color||''} ${s.own?'own':''}`}><span>{s.initials}</span></span><small>{s.name}</small></button>)}</div>
         </section>
