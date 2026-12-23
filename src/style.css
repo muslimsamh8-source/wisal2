@@ -777,3 +777,33 @@ img,video{max-width:100%}
  .story-creator{width:100%;max-height:calc(100dvh - 20px);border-radius:20px}
  .story-creator-preview{height:min(53dvh,520px);min-height:210px}
 }
+
+/* Wisal AI assistant */
+.nav-ai-icon{display:inline-grid;place-items:center;width:21px;height:21px;color:var(--purple);font-size:24px;line-height:1}
+.wisal-ai-page{min-height:calc(100vh - 150px);display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 8px 30px #34266a08}
+.wisal-ai-header{display:flex;align-items:center;gap:14px;padding:22px 24px;border-bottom:1px solid var(--line);background:linear-gradient(120deg,#fbfaff,#f2efff)}
+.wisal-ai-mark{width:52px;height:52px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(145deg,#8c70ff,#5b3ce6);color:white;font-size:30px;box-shadow:0 8px 20px #6d4aab30}
+.wisal-ai-header h2{font-size:21px;margin:3px 0 1px;color:var(--ink)}
+.wisal-ai-header p{font-size:12px;color:var(--muted);margin:0}
+.wisal-ai-status{margin-left:auto;border:1px solid #d9f1e5;border-radius:30px;padding:6px 11px;color:#25875b;background:#f2fff8;font-size:11px;font-weight:700}
+.wisal-ai-status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#32b879;margin-right:5px}
+.wisal-ai-chat{flex:1;min-height:360px;max-height:calc(100vh - 360px);overflow:auto;padding:24px;display:flex;flex-direction:column;gap:18px;background:radial-gradient(ellipse at 90% 0%,#f8f6ff 0,transparent 45%),#fff}
+.wisal-ai-message{display:flex;align-items:flex-start;gap:10px;max-width:88%}
+.wisal-ai-message.mine{align-self:flex-end;flex-direction:row-reverse}
+.wisal-ai-avatar{flex:0 0 34px;width:34px;height:34px;border-radius:12px;display:grid;place-items:center;background:#eeeaff;color:var(--purple);font-size:12px;font-weight:700}
+.wisal-ai-message.mine .wisal-ai-avatar{background:#eeeef4;color:#6f6b7d}
+.wisal-ai-message>div{min-width:0;padding:11px 14px;border-radius:4px 16px 16px 16px;background:#f6f5fa;border:1px solid #efedf5}
+.wisal-ai-message.mine>div{border-radius:16px 4px 16px 16px;background:#eeeaff;border-color:#e5ddff}
+.wisal-ai-message small{display:block;color:var(--muted);font-size:10px;font-weight:700;margin-bottom:5px}
+.wisal-ai-message p{margin:0;color:var(--ink);font-size:13px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
+.wisal-ai-typing span{animation:wisal-ai-blink 1s infinite}
+@keyframes wisal-ai-blink{50%{opacity:.15}}
+.wisal-ai-composer{display:flex;align-items:flex-end;gap:10px;padding:15px 18px;border-top:1px solid var(--line);background:#fff}
+.wisal-ai-composer textarea{flex:1;resize:none;max-height:120px;min-height:45px;padding:12px 15px;border:1px solid #e9e6f1;border-radius:15px;background:#faf9fd;outline:none;font-size:13px;line-height:1.6}
+.wisal-ai-composer textarea:focus{border-color:#b7a8ff;box-shadow:0 0 0 3px #6d4aff12}
+.wisal-ai-composer button{flex:0 0 46px;height:46px;border:0;border-radius:15px;background:linear-gradient(145deg,#8c70ff,#5b3ce6);color:white;font-size:22px;box-shadow:0 6px 14px #6d4aab30}
+.wisal-ai-composer button:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}
+.wisal-ai-disclaimer{text-align:center;color:#aaa6b7;font-size:10px;margin:0;padding:0 12px 12px}
+.wisal-ai-error{margin:0 18px 8px;padding:10px 12px;border:1px solid #f2d5d5;border-radius:12px;background:#fff7f7;color:#a13e3e;font-size:12px}
+.wisal-ai-login{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 20px 0;padding:13px 15px;border-radius:14px;background:#f7f5ff;color:var(--ink);font-size:12px}
+@media(max-width:700px){.wisal-ai-page{min-height:calc(100vh - 150px);border-radius:17px}.wisal-ai-header{padding:17px}.wisal-ai-chat{padding:17px 13px;max-height:calc(100vh - 330px);min-height:300px}.wisal-ai-message{max-width:94%}.wisal-ai-composer{padding:12px}.mobile-nav{grid-template-columns:repeat(8,minmax(0,1fr))}.mobile-nav button{min-width:0;gap:3px}.mobile-nav button small{font-size:9px;white-space:nowrap}.mobile-nav .nav-ai-icon{font-size:21px}}
