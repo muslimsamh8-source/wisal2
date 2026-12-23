@@ -255,7 +255,7 @@ export default function App() {
     <div className="layout">
       <aside className="sidebar">
         <nav>
-          {[['home','الرئيسية'],['reels','Reels'],['search','استكشف'],['send','الرسائل'],['heart','الإشعارات'],['profile','الملف الشخصي']].map(([id,label])=><button key={id} className={activeNav===id?'nav-item active':'nav-item'} onClick={()=>{setActiveNav(id);if(id==='user'&&!session)setAuthOpen(true)}}><Icon name={id==='profile'?'user':id}/><span>{label}</span>{id==='heart'&&<i className="nav-dot"/>}</button>)}
+          {[['home','الرئيسية'],['reels','Reels'],['search','استكشف'],['send','الرسائل'],['heart','الإشعارات'],['profile','الملف الشخصي']].map(([id,label])=><button key={id} className={activeNav===id?'nav-item active':'nav-item'} onClick={()=>{setActiveNav(id==='profile'?'user':id);if((id==='profile'||id==='user')&&!session)setAuthOpen(true)}}><Icon name={id==='profile'?'user':id}/><span>{label}</span>{id==='heart'&&<i className="nav-dot"/>}</button>)}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-note"><span className="note-spark">✦</span><strong>مساحتك، حكايتك</strong><p>شارك لحظاتك وابقَ قريباً ممن تحب.</p></div>
@@ -298,7 +298,7 @@ export default function App() {
       </aside>
     </div>
 
-    <nav className="mobile-nav">{[['home','الرئيسية'],['reels','Reels'],['search','استكشف'],['send','الرسائل'],['heart','الإشعارات'],['user','حسابي']].map(([id,label])=><button key={id} className={activeNav===id?'active':''} onClick={()=>{if((id==='send'||id==='user'||id==='heart')&&!session){setAuthOpen(true);return}setActiveNav(id)}}><Icon name={id}/><small>{label}</small></button>)}</nav>
+    <nav className="mobile-nav">{[['home','الرئيسية'],['reels','Reels'],['search','استكشف'],['send','الرسائل'],['heart','الإشعارات'],['user','حسابي']].map(([id,label])=><button key={id} className={activeNav===id?'active':''} onClick={()=>{if((id==='send'||id==='user'||id==='heart')&&!session){setAuthOpen(true);return}setActiveNav(id)}}><Icon name={id==='profile'?'user':id}/><small>{label}</small></button>)}</nav>
 
     {message&&<div className="toast" role="status"><span>{message}</span><button onClick={()=>setMessage('')}><Icon name="close"/></button></div>}
 
