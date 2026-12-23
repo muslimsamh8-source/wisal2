@@ -105,3 +105,25 @@ test('latest-message lookup has a conversation and descending timestamp index', 
   assert.match(chatIndexMigration, /create index if not exists messages_conversation_created_at_idx/i);
   assert.match(chatIndexMigration, /on public\.messages \(conversation_id, created_at desc\)/i);
 });
+
+const appSource = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+
+test('password reset uses the deployed Vite base URL and normalized email', () => {
+  assert.match(appSource, /new URL\(import\.meta\.env\.BASE_URL \|\| '\/', window\.location\.origin\)/);
+  assert.match(appSource, /resetPasswordForEmail\(normalizedEmail,\s*\{\s*redirectTo: authRedirectUrl\(\)/);
+  assert.match(appSource, /const normalizeEmail = \(value=''\) => value\.trim\(\)\.toLowerCase\(\)/);
+});
+
+test('password recovery listener is registered before initial session lookup', () => {
+  const listener = appSource.indexOf("supabase.auth.onAuthStateChange");
+  const sessionLookup = appSource.indexOf("supabase.auth.getSession()");
+  assert.ok(listener >= 0 && sessionLookup > listener);
+  assert.match(appSource, /event==='PASSWORD_RECOVERY'/);
+  assert.match(appSource, /supabase\.auth\.updateUser\(\{password\}\)/);
+});
+
+test('new and recovered passwords require at least eight characters while legacy login remains compatible', () => {
+  assert.match(appSource, /if\(password\.length<8\).*كلمة المرور/);
+  assert.match(appSource, /minLength=\{authMode==='login'\?6:8\}/);
+  assert.match(appSource, /signInWithPassword\(\{email:normalizedEmail,password\}\)/);
+});
