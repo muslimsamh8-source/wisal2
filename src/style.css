@@ -75,3 +75,20 @@
 .reel-upload input:not([type=file]){margin:0}
 .reel-comment-note{max-height:220px;overflow:auto}
 @media(max-width:700px){.page-panel{padding:15px;border-radius:14px}.person-row{gap:7px;flex-wrap:wrap}.person-row>div{min-width:90px}.reel-upload{margin:0 2px}}
+
+
+/* Real Reels publishing and empty states */
+.reel-upload-card{display:grid;gap:10px;background:#fff;border:1px solid var(--line);border-radius:15px;padding:15px;box-shadow:0 4px 18px #24144708}
+.reel-upload-card strong{font-size:13px;color:var(--ink)}
+.reel-upload-card input[type=file]{width:100%;font-size:11px;color:var(--muted);direction:ltr}
+.reel-upload-card input:not([type=file]){width:100%;height:40px;border:1px solid var(--line);border-radius:9px;padding:0 11px;font:inherit;font-size:11px;outline-color:#b9aaff}
+.reel-upload-card .btn{justify-self:start}
+.reel-upload-card>small{font-size:9px;color:var(--muted)}
+.reel-comments-panel{position:absolute;right:10px;left:10px;bottom:100px;max-height:42%;overflow:auto;padding:12px;background:#211b36ed;color:#fff;border-radius:12px;font-size:11px;z-index:3}
+.reel-comments-panel p{margin:0 0 9px;line-height:1.6}
+.reel-comments-panel .comment-input input{background:#fff;color:#262238}
+.reel-comments-panel .comment-input button{color:#fff}
+.empty-state{background:#fff;border:1px dashed #dcd5f2;border-radius:15px;padding:30px 18px;text-align:center;color:var(--muted);font-size:12px;line-height:1.8}
+.empty-state strong{display:block;color:var(--ink);font-size:14px;margin-bottom:5px}
+.empty-state p{margin:0 0 12px}
+@media(max-width:700px){.reel-upload-card{padding:12px}.reel-upload-card .btn{width:100%}}
