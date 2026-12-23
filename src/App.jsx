@@ -159,8 +159,22 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
  callModeRef.current=callMode;incomingCallRef.current=incomingCall;
  async function sendCallSignal(targetId,payload){
    const channel=supabase.channel('wisal-inbox:'+targetId+':'+selected?.conversation_id,{config:{private:true}});
-   await new Promise((resolve,reject)=>{let settled=false;channel.subscribe(status=>{if(status==='SUBSCRIBED'&&!settled){settled=true;resolve()}if(status==='CHANNEL_ERROR'&&!settled){settled=true;reject(new Error('Could not connect to call signaling.'))}});});
-   try{const result=await channel.send({type:'broadcast',event:'signal',payload});if(result!=='ok')throw new Error('Could not send call signal.');}finally{await supabase.removeChannel(channel);}
+   try{
+     await new Promise((resolve,reject)=>{
+       let settled=false;
+       channel.subscribe(status=>{
+         if(status==='SUBSCRIBED'&&!settled){settled=true;resolve();}
+         else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&!settled){
+           settled=true;
+           reject(new Error('Call signaling connection failed ('+status+'). Check your connection and try again.'));
+         }
+       });
+     });
+     const result=await channel.send({type:'broadcast',event:'signal',payload});
+     if(result!=='ok')throw new Error('Could not send call signal.');
+   }finally{
+     await supabase.removeChannel(channel);
+   }
  }
  function closeCall(){
    if(pcRef.current){pcRef.current.ontrack=null;pcRef.current.onicecandidate=null;pcRef.current.close();pcRef.current=null;}
