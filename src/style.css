@@ -233,3 +233,5 @@ input,textarea{direction:ltr;text-align:left}
 .notification-row.unread{background:#f8f5ff}
 .notification-unread-dot{width:8px;height:8px;flex:none;margin-left:auto;border-radius:50%;background:#8a68e5}
 @media(max-width:700px){.composer-bottom{flex-wrap:wrap;gap:8px}.composer-attach{font-size:10px;padding:7px 9px}.composer-hint{display:none}}
+
+.author.profile-author-button,.profile-author-button{border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer;padding:0}.author.profile-author-button:hover strong{text-decoration:underline}.profile-page>.btn{margin-bottom:14px}
