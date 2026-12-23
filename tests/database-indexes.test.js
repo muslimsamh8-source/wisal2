@@ -73,3 +73,15 @@ test('conversation previews fetch the latest message per conversation', () => {
   assert.match(wisalApp, /async function loadConversations\(\)[\s\S]*?\.eq\('conversation_id',conversation\.id\)[\s\S]*?\.order\('created_at',\{ascending:false\}\)[\s\S]*?\.limit\(1\)/);
   assert.doesNotMatch(wisalApp, /\.in\('conversation_id',conversationIds\)[\s\S]*?\.limit\(200\)/);
 });
+
+const turnFunction = readFileSync(new URL('../supabase/functions/turn-credentials/index.ts', import.meta.url), 'utf8');
+
+test('WebRTC requests short-lived TURN credentials without exposing the shared secret', () => {
+  assert.match(wisalApp, /functions\.invoke\('turn-credentials'\)/);
+  assert.match(wisalApp, /iceServers=\[\.\.\.iceServers,\.\.\.data\.iceServers\]/);
+  assert.match(turnFunction, /auth\.getUser\(bearer\)/);
+  assert.match(turnFunction, /crypto\.subtle\.sign\("HMAC"/);
+  assert.match(turnFunction, /TURN_SHARED_SECRET/);
+  assert.match(turnFunction, /expiresAt/);
+  assert.doesNotMatch(wisalApp, /TURN_SHARED_SECRET/);
+});
