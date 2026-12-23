@@ -18,6 +18,9 @@ function ReelsView({session,onMessage,onRequireAuth}) {
   const [caption,setCaption] = useState('');
   const [videoFile,setVideoFile] = useState(null);
   const [videoPreviewUrl,setVideoPreviewUrl] = useState('');
+  const [videoDuration,setVideoDuration] = useState(0);
+  const [trimStart,setTrimStart] = useState(0);
+  const [trimEnd,setTrimEnd] = useState(0);
   const [showUpload,setShowUpload] = useState(false);
   const [commentText,setCommentText] = useState({});
   const [openComments,setOpenComments] = useState(null);
@@ -36,26 +39,69 @@ function ReelsView({session,onMessage,onRequireAuth}) {
   useEffect(()=>{loadReels();},[]);
   useEffect(()=>{if(!videoFile){setVideoPreviewUrl('');return;}const url=URL.createObjectURL(videoFile);setVideoPreviewUrl(url);return()=>URL.revokeObjectURL(url)},[videoFile]);
 
+
+  async function prepareReelVideo(file) {
+    if(!videoDuration || (trimStart<=0 && trimEnd>=videoDuration-0.1)) return file;
+    if(trimEnd<=trimStart) throw new Error('Choose a valid Reel trim range.');
+    const video=document.createElement('video');
+    const source=URL.createObjectURL(file);
+    video.src=source;video.playsInline=true;video.preload='auto';
+    let stream;
+    try {
+      await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Could not read this video.'))});
+      const capture=video.captureStream||video.mozCaptureStream;
+      if(!capture||!window.MediaRecorder) throw new Error('Video trimming is not supported in this browser. Try Chrome on Android.');
+      video.currentTime=trimStart;
+      await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Could not seek in this video.'))});
+      stream=capture.call(video);
+      const mimeType=MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')?'video/webm;codecs=vp9,opus':'video/webm';
+      const recorder=new MediaRecorder(stream,MediaRecorder.isTypeSupported(mimeType)?{mimeType}:undefined);
+      const chunks=[];
+      const finished=new Promise((resolve,reject)=>{
+        recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data)};
+        recorder.onerror=()=>reject(new Error('Reel export failed. Try a shorter clip.'));
+        recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||'video/webm'}));
+      });
+      const stopAtEnd=()=>{if(video.currentTime>=trimEnd&&recorder.state==='recording'){video.pause();recorder.stop();}};
+      recorder.start(250);
+      video.addEventListener('timeupdate',stopAtEnd);
+      await video.play();
+      const blob=await Promise.race([finished,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Reel export took too long. Try a shorter clip.')),180000))]);
+      video.removeEventListener('timeupdate',stopAtEnd);
+      if(!blob.size) throw new Error('The edited Reel is empty.');
+      const baseName=file.name.slice(0,file.name.lastIndexOf('.')>0?file.name.lastIndexOf('.'):file.name.length);
+      return new File([blob],baseName+'-trimmed.webm',{type:blob.type||'video/webm'});
+    } finally {
+      video.pause();
+      stream?.getTracks().forEach(track=>track.stop());
+      URL.revokeObjectURL(source);
+    }
+  }
+
   async function publishReel(e) {
     e.preventDefault();
     if(!session?.user){onRequireAuth();return;}
     if(!videoFile){onMessage('Choose a video first.');return;}
     if(!['video/mp4','video/webm','video/quicktime'].includes(videoFile.type)){onMessage('Supported formats: MP4, WebM and MOV.');return;}
     if(videoFile.size>200*1024*1024){onMessage('Video exceeds the 200 MB limit.');return;}
+    if(!videoDuration){onMessage('Wait for the video preview to finish loading.');return;}
     setUploading(true);
-    const safeName=videoFile.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-    const path=session.user.id+'/'+Date.now()+'-'+safeName;
+    let path=null;
     try {
-      const {error:uploadError}=await supabase.storage.from('reels').upload(path,videoFile,{contentType:videoFile.type,upsert:false});
+      const finalVideo=await prepareReelVideo(videoFile);
+      if(finalVideo.size>200*1024*1024) throw new Error('Edited Reel exceeds the 200 MB limit.');
+      const safeName=finalVideo.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+      path=session.user.id+'/'+Date.now()+'-'+safeName;
+      const {error:uploadError}=await supabase.storage.from('reels').upload(path,finalVideo,{contentType:finalVideo.type,upsert:false});
       if(uploadError) throw uploadError;
       const {data:{publicUrl}}=supabase.storage.from('reels').getPublicUrl(path);
       const {error:insertError}=await supabase.from('reels').insert({user_id:session.user.id,video_url:publicUrl,caption:caption.trim()});
       if(insertError){await supabase.storage.from('reels').remove([path]);throw insertError;}
-      setCaption('');setVideoFile(null);setShowUpload(false);
+      setCaption('');setVideoFile(null);setVideoDuration(0);setTrimStart(0);setTrimEnd(0);setShowUpload(false);
       const input=document.getElementById('wisal-reel-file');if(input)input.value='';
       onMessage('Reel published successfully.');
       await loadReels();
-    } catch(error) { onMessage('Could not publish video: '+(error.message||'Unknown error')); }
+    } catch(error) { if(path) await supabase.storage.from('reels').remove([path]); onMessage('Could not publish video: '+(error.message||'Unknown error')); }
     finally {setUploading(false);}
   }
 
@@ -84,7 +130,7 @@ function ReelsView({session,onMessage,onRequireAuth}) {
     <div className="reels-heading"><div><span className="eyebrow">Community videos</span><h2>Reels <span>✦</span></h2></div><span className="demo-pill">Real Reels</span></div>
     {session?.user&&<div className="reel-create-wrap"><button type="button" className="btn btn-primary" onClick={()=>setShowUpload(v=>!v)}>{showUpload?'Close creator':'＋ Create Reel'}</button>{showUpload&&<form className="reel-upload-card reel-creator" onSubmit={publishReel}>
       <div className="creator-step-head"><span>01 / CREATE REEL</span><b>Choose your video</b><small>Pick a clip, preview it, add a caption, then share.</small></div>
-      {!videoFile?<label className="creator-picker" htmlFor="wisal-reel-file"><span>＋</span><b>Select video from gallery</b><small>MP4, WebM or MOV · up to 200 MB</small></label>:<><div className="creator-video-preview"><video src={videoPreviewUrl} controls playsInline preload="metadata"/><button type="button" className="creator-remove" onClick={()=>{setVideoFile(null);const input=document.getElementById('wisal-reel-file');if(input)input.value=''}}>Change video</button></div><label className="creator-caption-label">Caption<textarea value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Write a caption… Add hashtags if you like." maxLength="500" rows="3"/></label><div className="creator-caption-count">{caption.length}/500</div><button className="btn btn-primary creator-share" disabled={uploading}>{uploading?'Sharing your Reel…':'Share Reel'}</button></>}
+      {!videoFile?<label className="creator-picker" htmlFor="wisal-reel-file"><span>＋</span><b>Select video from gallery</b><small>MP4, WebM or MOV · up to 200 MB</small></label>:<><div className="creator-video-preview"><video src={videoPreviewUrl} controls playsInline preload="metadata" onLoadedMetadata={e=>{const duration=e.currentTarget.duration||0;setVideoDuration(duration);setTrimStart(0);setTrimEnd(duration)}}/><button type="button" className="creator-remove" onClick={()=>{setVideoFile(null);setVideoDuration(0);setTrimStart(0);setTrimEnd(0);const input=document.getElementById('wisal-reel-file');if(input)input.value=''}}>Change video</button></div><div className="media-editor-section-title">Trim your Reel</div><p className="media-editor-note">Choose the section to publish. The edited clip is exported before upload.</p><div className="media-trim-times"><label>Start <b>{trimStart.toFixed(1)}s</b><input type="range" min="0" max={Math.max(videoDuration,0.1)} step="0.1" value={Math.min(trimStart,Math.max(videoDuration,0))} onChange={e=>setTrimStart(Math.min(Number(e.target.value),Math.max(0,trimEnd-0.2)))}/></label><label>End <b>{trimEnd.toFixed(1)}s</b><input type="range" min="0.1" max={Math.max(videoDuration,0.1)} step="0.1" value={Math.min(trimEnd,Math.max(videoDuration,0.1))} onChange={e=>setTrimEnd(Math.max(Number(e.target.value),trimStart+0.2))}/></label></div><div className="media-editor-tools"><button type="button" onClick={()=>{setTrimStart(0);setTrimEnd(videoDuration)}}>Use full video</button><span>{videoDuration?Math.max(0,trimEnd-trimStart).toFixed(1)+'s selected':'Loading video…'}</span></div><label className="creator-caption-label">Caption<textarea value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Write a caption… Add hashtags if you like." maxLength="500" rows="3"/></label><div className="creator-caption-count">{caption.length}/500</div><button className="btn btn-primary creator-share" disabled={uploading||!videoDuration||trimEnd<=trimStart}>{uploading?'Sharing your Reel…':'Share Reel'}</button></>}
       <input id="wisal-reel-file" className="creator-hidden-input" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e=>setVideoFile(e.target.files?.[0]||null)}/>
     </form>}</div>}
     {loading?<div className="loading-card"><span className="spinner"/> Loading Reels…</div>:reels.length===0?<div className="empty-state"><strong>No videos yet</strong><p>Be the first to share a short video.</p>{!session?.user&&<button className="btn btn-primary" onClick={onRequireAuth}>Log in to share</button>}</div>:<div className="reels-feed">{reels.map(reel=>{
