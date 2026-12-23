@@ -521,3 +521,28 @@ button.btn-primary, .reel-action.selected, .public-follow-btn {
 @media(prefers-reduced-transparency:reduce){
   button { -webkit-backdrop-filter:none; backdrop-filter:none; }
 }
+
+
+/* Pill-shaped glass buttons with fully rounded semicircular ends */
+button,
+button.btn,
+button.icon-button,
+button.action,
+button.nav-item,
+.mobile-nav button,
+.reel-action,
+.wa-new-chat,
+.wa-back,
+.wa-compose button,
+.profile-share-btn,
+.person-row button,
+.section-heading button,
+.comment-input button,
+.reels-heading button,
+.reel-upload-card button,
+.media-editor-tools button,
+.media-editor>header button,
+.public-profile-actions button,
+.public-profile-tabs>button {
+  border-radius: 999px !important;
+}
