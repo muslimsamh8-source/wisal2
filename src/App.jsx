@@ -17,6 +17,32 @@ const timeAgo = (date) => {
 function Avatar({name, url, size='md', ring=false}) {
   return <span className={`avatar ${size} ${ring?'ring':''}`}>{url ? <img src={url} alt="" /> : initials(name)}</span>;
 }
+
+function ReelsView({onMessage}) {
+  const [liked, setLiked] = useState({});
+  const [commentOpen, setCommentOpen] = useState({});
+  const reels = [
+    {id:'reel-demo-1', user:'wisal.moments', caption:'لحظات صغيرة… لكنها تصنع يوماً جميلاً 🌸', audio:'صوت الطبيعة · مقطع تجريبي', src:'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'},
+    {id:'reel-demo-2', user:'wisal.nature', caption:'خذ استراحة قصيرة، وتأمل جمال التفاصيل 🍃', audio:'مقطع تجريبي', src:'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'}
+  ];
+  return <section className="reels-page">
+    <div className="reels-heading"><div><span className="eyebrow">اكتشف الفيديوهات القصيرة</span><h2>Reels <span>✦</span></h2></div><span className="demo-pill">عرض تجريبي</span></div>
+    <div className="reels-feed">{reels.map(reel=><article className="reel-card" key={reel.id}>
+      <video src={reel.src} autoPlay muted loop playsInline controls preload="metadata" aria-label="فيديو قصير تجريبي"/>
+      <div className="reel-shade"/>
+      <div className="reel-demo-tag">فيديو تجريبي</div>
+      <div className="reel-caption"><b>@{reel.user}</b><p>{reel.caption}</p><small>♫ {reel.audio}</small></div>
+      <div className="reel-actions">
+        <button className={liked[reel.id]?'reel-action selected':'reel-action'} onClick={()=>setLiked(v=>({...v,[reel.id]:!v[reel.id]}))}><Icon name="heart"/><small>{liked[reel.id]?'1':'إعجاب'}</small></button>
+        <button className="reel-action" onClick={()=>setCommentOpen(v=>({...v,[reel.id]:!v[reel.id]}))}><Icon name="comment"/><small>تعليق</small></button>
+        <button className="reel-action" onClick={()=>onMessage('مشاركة الريلز ستكون متاحة قريباً.')}><Icon name="send"/><small>مشاركة</small></button>
+      </div>
+      {commentOpen[reel.id]&&<div className="reel-comment-note">التعليقات على الفيديوهات ستتوفر بعد ربطها بقاعدة البيانات.</div>}
+    </article>)}</div>
+    <p className="reels-note">هذه مقاطع توضيحية مؤقتة. رفع فيديوهاتك ونشرها يحتاج إعداد مساحة تخزين وجدول خاص بالريلز في Supabase.</p>
+  </section>;
+}
+
 function Icon({name}) {
   const paths = {
     home:<><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
@@ -27,6 +53,7 @@ function Icon({name}) {
     send:<><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></>,
     bookmark:<path d="M6 3h12v18l-6-4-6 4z"/>,
     user:<><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
+    reels:<><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m10 8 6 4-6 4z"/></>,
     grid:<><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
     more:<><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,
     logout:<><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></>,
@@ -143,7 +170,7 @@ export default function App() {
     <div className="layout">
       <aside className="sidebar">
         <nav>
-          {[['home','الرئيسية'],['search','استكشف'],['send','الرسائل'],['heart','الإشعارات'],['user','الملف الشخصي']].map(([id,label])=><button key={id} className={activeNav===id?'nav-item active':'nav-item'} onClick={()=>{setActiveNav(id);if(id==='profile'&&!session)setAuthOpen(true)}}><Icon name={id}/><span>{label}</span>{id==='heart'&&<i className="nav-dot"/>}</button>)}
+          {[['home','الرئيسية'],['reels','Reels'],['search','استكشف'],['send','الرسائل'],['heart','الإشعارات'],['user','الملف الشخصي']].map(([id,label])=><button key={id} className={activeNav===id?'nav-item active':'nav-item'} onClick={()=>{setActiveNav(id);if(id==='profile'&&!session)setAuthOpen(true)}}><Icon name={id}/><span>{label}</span>{id==='heart'&&<i className="nav-dot"/>}</button>)}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-note"><span className="note-spark">✦</span><strong>مساحتك، حكايتك</strong><p>شارك لحظاتك وابقَ قريباً ممن تحب.</p></div>
@@ -154,7 +181,7 @@ export default function App() {
       <main className="feed-column">
         <section className="welcome-row"><div><span className="eyebrow">مساحة تجمعنا</span><h1>أهلاً بك في وِصال <span>✦</span></h1><p>شارك لحظتك، واكتشف حكايات الآخرين.</p></div><div className="welcome-orb">و</div></section>
 
-        <section className="stories-card">
+        {activeNav==='reels' ? <ReelsView onMessage={setMessage}/> : <><section className="stories-card">
           <div className="section-heading"><h2>القصص</h2><button onClick={()=>setMessage('ميزة القصص قيد التجهيز.')}>عرض الكل</button></div>
           <div className="stories-list">{stories.map((s,i)=><button key={s.name} className="story" onClick={()=>s.own?(!session?setAuthOpen(true):setMessage('إضافة القصص ستكون متاحة قريباً.')):setMessage('القصص ستكون متاحة قريباً.')}><span className={`story-ring ${s.color||''} ${s.own?'own':''}`}><span>{s.initials}</span></span><small>{s.name}</small></button>)}</div>
         </section>
@@ -176,7 +203,7 @@ export default function App() {
             <div className="post-actions"><button className={isLiked?'action liked':'action'} onClick={()=>toggleLike(post)}><Icon name="heart"/><span>{isLiked?'أعجبني':'إعجاب'}</span></button><button className="action" onClick={()=>setOpenComments(openComments===post.id?null:post.id)}><Icon name="comment"/><span>تعليق</span></button><button className="action" onClick={()=>setMessage('مشاركة المنشور ستكون متاحة قريباً.')}><Icon name="send"/><span>مشاركة</span></button><button className="action save" onClick={()=>setMessage('تمت إضافة خيار الحفظ إلى قائمة التطوير.')}><Icon name="bookmark"/></button></div>
             {openComments===post.id&&<div className="comments-area">{(post.comments||[]).map(c=><p key={c.id}><b>@{c.profiles?.username||'عضو'}</b> {c.content}</p>)}{!post.demo&&<div className="comment-input"><input value={commentText[post.id]||''} onChange={e=>setCommentText(v=>({...v,[post.id]:e.target.value}))} placeholder="اكتب تعليقاً…"/><button onClick={()=>addComment(post)}>إرسال</button></div>}</div>}
           </article>
-        })}
+        })}</>}
       </main>
 
       <aside className="right-column">
@@ -186,7 +213,7 @@ export default function App() {
       </aside>
     </div>
 
-    <nav className="mobile-nav">{[['home','الرئيسية'],['search','استكشف'],['plus','نشر'],['heart','الإشعارات'],['user','حسابي']].map(([id,label])=><button key={id} className={activeNav===id?'active':''} onClick={()=>id==='plus'?setAuthOpen(!session):setActiveNav(id)}><Icon name={id}/><small>{label}</small></button>)}</nav>
+    <nav className="mobile-nav">{[['home','الرئيسية'],['reels','Reels'],['plus','نشر'],['heart','الإشعارات'],['user','حسابي']].map(([id,label])=><button key={id} className={activeNav===id?'active':''} onClick={()=>id==='plus'?setAuthOpen(!session):setActiveNav(id)}><Icon name={id}/><small>{label}</small></button>)}</nav>
 
     {message&&<div className="toast" role="status"><span>{message}</span><button onClick={()=>setMessage('')}><Icon name="close"/></button></div>}
 
