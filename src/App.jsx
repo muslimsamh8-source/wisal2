@@ -18,31 +18,15 @@ function Avatar({name, url, size='md', ring=false}) {
   return <span className={`avatar ${size} ${ring?'ring':''}`}>{url ? <img src={url} alt="" /> : initials(name)}</span>;
 }
 
-function ReelsView({onMessage}) {
-  const [liked, setLiked] = useState({});
-  const [commentOpen, setCommentOpen] = useState({});
-  const reels = [
-    {id:'reel-demo-1', user:'wisal.moments', caption:'لحظات صغيرة… لكنها تصنع يوماً جميلاً 🌸', audio:'صوت الطبيعة · مقطع تجريبي', src:'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'},
-    {id:'reel-demo-2', user:'wisal.nature', caption:'خذ استراحة قصيرة، وتأمل جمال التفاصيل 🍃', audio:'مقطع تجريبي', src:'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'}
-  ];
-  return <section className="reels-page">
-    <div className="reels-heading"><div><span className="eyebrow">اكتشف الفيديوهات القصيرة</span><h2>Reels <span>✦</span></h2></div><span className="demo-pill">عرض تجريبي</span></div>
-    <div className="reels-feed">{reels.map(reel=><article className="reel-card" key={reel.id}>
-      <video src={reel.src} autoPlay muted loop playsInline controls preload="metadata" aria-label="فيديو قصير تجريبي"/>
-      <div className="reel-shade"/>
-      <div className="reel-demo-tag">فيديو تجريبي</div>
-      <div className="reel-caption"><b>@{reel.user}</b><p>{reel.caption}</p><small>♫ {reel.audio}</small></div>
-      <div className="reel-actions">
-        <button className={liked[reel.id]?'reel-action selected':'reel-action'} onClick={()=>setLiked(v=>({...v,[reel.id]:!v[reel.id]}))}><Icon name="heart"/><small>{liked[reel.id]?'1':'إعجاب'}</small></button>
-        <button className="reel-action" onClick={()=>setCommentOpen(v=>({...v,[reel.id]:!v[reel.id]}))}><Icon name="comment"/><small>تعليق</small></button>
-        <button className="reel-action" onClick={()=>onMessage('مشاركة الريلز ستكون متاحة قريباً.')}><Icon name="send"/><small>مشاركة</small></button>
-      </div>
-      {commentOpen[reel.id]&&<div className="reel-comment-note">التعليقات على الفيديوهات ستتوفر بعد ربطها بقاعدة البيانات.</div>}
-    </article>)}</div>
-    <p className="reels-note">هذه مقاطع توضيحية مؤقتة. رفع فيديوهاتك ونشرها يحتاج إعداد مساحة تخزين وجدول خاص بالريلز في Supabase.</p>
-  </section>;
+function ReelsView({onMessage, session}) {
+ const [items,setItems]=useState([]),[file,setFile]=useState(null),[caption,setCaption]=useState(''),[busy,setBusy]=useState(false),[commentFor,setCommentFor]=useState(null),[comment,setComment]=useState('');
+ async function load(){const {data,error}=await supabase.from('reels').select('id,user_id,video_url,caption,created_at,profiles(username),reel_likes(user_id),reel_comments(id,content,profiles(username))').order('created_at',{ascending:false}).limit(40);if(error)onMessage(error.message);else setItems(data||[])}
+ useEffect(()=>{load()},[]);
+ async function publish(e){e.preventDefault();if(!session?.user){onMessage('سجّل الدخول أولاً.');return}if(!file)return;if(!file.type.startsWith('video/')||file.size>200*1024*1024){onMessage('اختر فيديو صالحاً لا يتجاوز 200 ميغابايت.');return}setBusy(true);try{const ext=(file.name.split('.').pop()||'mp4').replace(/[^a-z0-9]/gi,'');const path=session.user.id+'/'+crypto.randomUUID()+'.'+ext;const {error:u}=await supabase.storage.from('reels').upload(path,file,{contentType:file.type});if(u)throw u;const {data:{publicUrl}}=supabase.storage.from('reels').getPublicUrl(path);const {error}=await supabase.from('reels').insert({user_id:session.user.id,video_url:publicUrl,caption:caption.trim()});if(error){await supabase.storage.from('reels').remove([path]);throw error}setFile(null);setCaption('');await load();onMessage('تم نشر الفيديو.')}catch(e){onMessage('تعذر الرفع: '+e.message)}finally{setBusy(false)}}
+ async function like(r){if(!session?.user){onMessage('سجّل الدخول للإعجاب.');return}const has=r.reel_likes?.some(x=>x.user_id===session.user.id);const {error}=has?await supabase.from('reel_likes').delete().eq('reel_id',r.id).eq('user_id',session.user.id):await supabase.from('reel_likes').insert({reel_id:r.id,user_id:session.user.id});if(error)onMessage(error.message);else{if(!has&&r.user_id!==session.user.id)await supabase.from('notifications').insert({user_id:r.user_id,actor_id:session.user.id,type:'reel_like',reel_id:r.id});load()}}
+ async function commentOn(r){if(!session?.user){onMessage('سجّل الدخول للتعليق.');return}if(!comment.trim())return;const {error}=await supabase.from('reel_comments').insert({reel_id:r.id,user_id:session.user.id,content:comment.trim()});if(error)onMessage(error.message);else{if(r.user_id!==session.user.id)await supabase.from('notifications').insert({user_id:r.user_id,actor_id:session.user.id,type:'reel_comment',reel_id:r.id});setComment('');setCommentFor(null);load()}}
+ return <section className="reels-page"><div className="reels-heading"><div><span className="eyebrow">اكتشف الفيديوهات القصيرة</span><h2>Reels ✦</h2></div></div><form className="reel-upload" onSubmit={publish}><strong>انشر فيديو قصيراً</strong><input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e=>setFile(e.target.files?.[0]||null)}/><input value={caption} onChange={e=>setCaption(e.target.value)} placeholder="وصف الفيديو"/><button className="btn btn-primary" disabled={busy||!file}>{busy?'جارٍ الرفع…':'رفع ونشر'}</button><small>MP4 / WebM / MOV — حتى 200 ميغابايت</small></form><div className="reels-feed">{items.map(r=><article className="reel-card" key={r.id}><video src={r.video_url} controls playsInline preload="metadata"/><div className="reel-shade"/><div className="reel-caption"><b>@{r.profiles?.username||'عضو وِصال'}</b><p>{r.caption}</p></div><div className="reel-actions"><button className="reel-action" onClick={()=>like(r)}><Icon name="heart"/><small>{r.reel_likes?.length||0}</small></button><button className="reel-action" onClick={()=>setCommentFor(commentFor===r.id?null:r.id)}><Icon name="comment"/><small>{r.reel_comments?.length||0}</small></button></div>{commentFor===r.id&&<div className="reel-comment-note">{(r.reel_comments||[]).map(x=><p key={x.id}>@{x.profiles?.username}: {x.content}</p>)}<div className="comment-input"><input value={comment} onChange={e=>setComment(e.target.value)} placeholder="تعليق…"/><button type="button" onClick={()=>commentOn(r)}>إرسال</button></div></div>}</article>)}</div>{!items.length&&<p className="empty-state">لا توجد فيديوهات بعد. ابدأ بالنشر!</p>}</section>;
 }
-
 function Icon({name}) {
   const paths = {
     home:<><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
