@@ -1,40 +1,73 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+const allowedOrigins = new Set([
+  "https://muslimsamh8-source.github.io",
+  "http://localhost:5173",
+]);
+
+const headersFor = (origin: string | null) => ({
+  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+  "Vary": "Origin",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+});
 
-const json = (body: unknown, status = 200) =>
+const json = (req: Request, body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...headersFor(req.headers.get("Origin")), "Content-Type": "application/json" },
   });
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  const origin = req.headers.get("Origin");
+  if (origin && !allowedOrigins.has(origin)) {
+    return new Response("Forbidden origin.", { status: 403, headers: { "Vary": "Origin" } });
+  }
+  if (req.method === "OPTIONS") return new Response("ok", { headers: headersFor(origin) });
+  if (req.method !== "POST") return json(req, { error: "Method not allowed." }, 405);
 
   const authorization = req.headers.get("Authorization");
-  const bearer = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+  const bearer = authorization?.match(/^Bearer\\s+(.+)$/i)?.[1];
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const hfToken = Deno.env.get("HF_TOKEN");
 
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
-    return json({ error: "Wisal AI server configuration is incomplete." }, 503);
+    return json(req, { error: "Wisal AI server configuration is incomplete." }, 503);
   }
-  if (!bearer) return json({ error: "سجّل الدخول لاستخدام Wisal AI." }, 401);
+  if (!bearer) return json(req, { error: "سجّل الدخول لاستخدام Wisal AI." }, 401);
+  if (!hfToken) {
+    return json(req, { error: "Wisal AI يحتاج إلى إعداد مفتاح Hugging Face في أسرار Supabase." }, 503);
+  }
 
   try {
     const authClient = createClient(supabaseUrl, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${bearer}` } },
     });
     const { data: { user }, error: authError } = await authClient.auth.getUser(bearer);
-    if (authError || !user) return json({ error: "جلسة الدخول غير صالحة. سجّل الدخول مجدداً." }, 401);
+    if (authError || !user) {
+      return json(req, { error: "جلسة الدخول غير صالحة. سجّل الدخول مجدداً." }, 401);
+    }
+
+    const declaredLength = Number(req.headers.get("Content-Length") || 0);
+    if (declaredLength > 64_000) return json(req, { error: "الرسالة أكبر من الحد المسموح." }, 413);
+    const rawBody = await req.text();
+    if (rawBody.length > 64_000) return json(req, { error: "الرسالة أكبر من الحد المسموح." }, 413);
+    let body: any;
+    try { body = JSON.parse(rawBody); } catch { return json(req, { error: "صيغة الرسالة غير صحيحة." }, 400); }
+    if (!Array.isArray(body?.messages)) return json(req, { error: "صيغة الرسالة غير صحيحة." }, 400);
+
+    const messages = body.messages.slice(-12)
+      .filter((item: any) =>
+        item && (item.role === "user" || item.role === "assistant") &&
+        typeof item.content === "string" && item.content.trim().length > 0
+      )
+      .map((item: any) => ({ role: item.role, content: item.content.trim().slice(0, 4000) }));
+
+    if (!messages.length || messages[messages.length - 1].role !== "user") {
+      return json(req, { error: "اكتب رسالة أولاً." }, 400);
+    }
 
     const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -45,26 +78,10 @@ Deno.serve(async (req: Request) => {
     });
     if (quotaError) {
       console.error("Wisal AI quota check failed:", quotaError.message);
-      return json({ error: "تعذر التحقق من حد الاستخدام حالياً." }, 503);
+      return json(req, { error: "تعذر التحقق من حد الاستخدام حالياً." }, 503);
     }
-    if (allowed !== true) return json({ error: "وصلت إلى حد استخدام Wisal AI لهذا الوقت. حاول بعد قليل." }, 429);
-
-    if (!hfToken) {
-      return json({ error: "Wisal AI يحتاج إلى إعداد مفتاح Hugging Face في أسرار Supabase." }, 503);
-    }
-
-    const body = await req.json().catch(() => null);
-    if (!body || !Array.isArray(body.messages)) return json({ error: "صيغة الرسالة غير صحيحة." }, 400);
-    const incoming = body.messages.slice(-12);
-    const messages = incoming
-      .filter((item: any) =>
-        item && (item.role === "user" || item.role === "assistant") &&
-        typeof item.content === "string" && item.content.trim().length > 0
-      )
-      .map((item: any) => ({ role: item.role, content: item.content.slice(0, 4000) }));
-
-    if (!messages.length || messages[messages.length - 1].role !== "user") {
-      return json({ error: "اكتب رسالة أولاً." }, 400);
+    if (allowed !== true) {
+      return json(req, { error: "وصلت إلى حد استخدام Wisal AI لهذا الوقت. حاول بعد قليل." }, 429);
     }
 
     const response = await fetch("https://router.huggingface.co/v1/chat/completions", {
@@ -92,16 +109,16 @@ Deno.serve(async (req: Request) => {
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
       const message = typeof result?.error === "string" ? result.error : "تعذر على Hugging Face معالجة الطلب حالياً.";
-      return json({ error: message }, response.status === 429 ? 429 : 502);
+      return json(req, { error: message }, response.status === 429 ? 429 : 502);
     }
 
     const reply = result?.choices?.[0]?.message?.content;
     if (typeof reply !== "string" || !reply.trim()) {
-      return json({ error: "لم يصل رد صالح من نموذج الذكاء الاصطناعي." }, 502);
+      return json(req, { error: "لم يصل رد صالح من نموذج الذكاء الاصطناعي." }, 502);
     }
-    return json({ reply: reply.trim() });
+    return json(req, { reply: reply.trim() });
   } catch (error) {
     console.error("Wisal AI request failed:", error);
-    return json({ error: "حدث خطأ غير متوقع أثناء معالجة الطلب." }, 500);
+    return json(req, { error: "حدث خطأ غير متوقع أثناء معالجة الطلب." }, 500);
   }
 });
