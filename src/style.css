@@ -274,3 +274,13 @@ input,textarea{direction:ltr;text-align:left}
 .public-empty-icon{width:62px;height:62px;border:1.5px solid #b6a4e9;border-radius:50%;display:grid;place-items:center;color:#795bd0;margin-bottom:12px}
 .public-empty-icon svg{width:27px;height:27px}.public-profile-empty h3{font-size:17px;margin:0 0 7px}.public-profile-empty p{max-width:270px;font-size:11px;line-height:1.7;color:var(--muted);margin:0}
 @media(max-width:700px){.public-profile-page{margin:0 -10px;width:calc(100% + 20px);padding-bottom:20px}.public-profile-topbar{height:57px;padding:0 13px}.public-profile-summary{grid-template-columns:100px 1fr;gap:12px;padding:20px 16px 14px}.public-avatar-wrap{width:88px;height:88px}.public-profile-stats{gap:2px}.public-profile-stats b{font-size:17px}.public-profile-stats span{font-size:10px}.public-profile-bio{padding:0 16px 10px}.public-profile-actions{padding:7px 16px 17px;gap:7px;grid-template-columns:1fr 1fr 40px}.public-profile-actions button{height:37px}.public-profile-tabs{height:45px}.public-profile-grid{gap:2px}}
+
+
+/* Functional public profile tabs and member Reels grid */
+.public-profile-tabs>button{display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-bottom:2px solid transparent;background:transparent;color:#aaa3b5;font:inherit;font-size:10px;letter-spacing:1px;cursor:pointer}
+.public-profile-tabs>button.active{color:#7555ca;border-bottom-color:#805fe0}
+.public-profile-tabs>button svg{width:16px;height:16px}
+.public-reels-grid .public-reel-tile{background:#100d18}
+.public-reel-tile>video{width:100%;height:100%;object-fit:cover;background:#100d18}
+.public-reel-caption{position:absolute;left:7px;right:7px;bottom:7px;z-index:2;padding:5px 7px;border-radius:6px;background:#17132c9c;color:#fff;font-size:9px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.public-reel-tile .public-tile-hover{pointer-events:none}
