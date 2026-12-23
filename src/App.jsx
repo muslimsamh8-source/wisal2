@@ -192,6 +192,7 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
  }
  async function toggleMute(){if(!localStream)return;const next=!muted;localStream.getAudioTracks().forEach(track=>track.enabled=!next);setMuted(next);}
  async function toggleCamera(){if(!localStream)return;const next=!cameraOn;localStream.getVideoTracks().forEach(track=>track.enabled=next);setCameraOn(next);}
+ // Keep one user-scoped signaling subscription alive while the Messages screen is hidden.
  useEffect(()=>{
    if(!me)return;
    const channel=supabase.channel('wisal-inbox:'+me,{config:{private:true}});
