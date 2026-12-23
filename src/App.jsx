@@ -27,6 +27,11 @@ function ReelsView({onMessage, session}) {
  async function commentOn(r){if(!session?.user){onMessage('سجّل الدخول للتعليق.');return}if(!comment.trim())return;const {error}=await supabase.from('reel_comments').insert({reel_id:r.id,user_id:session.user.id,content:comment.trim()});if(error)onMessage(error.message);else{if(r.user_id!==session.user.id)await supabase.from('notifications').insert({user_id:r.user_id,actor_id:session.user.id,type:'reel_comment',reel_id:r.id});setComment('');setCommentFor(null);load()}}
  return <section className="reels-page"><div className="reels-heading"><div><span className="eyebrow">اكتشف الفيديوهات القصيرة</span><h2>Reels ✦</h2></div></div><form className="reel-upload" onSubmit={publish}><strong>انشر فيديو قصيراً</strong><input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e=>setFile(e.target.files?.[0]||null)}/><input value={caption} onChange={e=>setCaption(e.target.value)} placeholder="وصف الفيديو"/><button className="btn btn-primary" disabled={busy||!file}>{busy?'جارٍ الرفع…':'رفع ونشر'}</button><small>MP4 / WebM / MOV — حتى 200 ميغابايت</small></form><div className="reels-feed">{items.map(r=><article className="reel-card" key={r.id}><video src={r.video_url} controls playsInline preload="metadata"/><div className="reel-shade"/><div className="reel-caption"><b>@{r.profiles?.username||'عضو وِصال'}</b><p>{r.caption}</p></div><div className="reel-actions"><button className="reel-action" onClick={()=>like(r)}><Icon name="heart"/><small>{r.reel_likes?.length||0}</small></button><button className="reel-action" onClick={()=>setCommentFor(commentFor===r.id?null:r.id)}><Icon name="comment"/><small>{r.reel_comments?.length||0}</small></button></div>{commentFor===r.id&&<div className="reel-comment-note">{(r.reel_comments||[]).map(x=><p key={x.id}>@{x.profiles?.username}: {x.content}</p>)}<div className="comment-input"><input value={comment} onChange={e=>setComment(e.target.value)} placeholder="تعليق…"/><button type="button" onClick={()=>commentOn(r)}>إرسال</button></div></div>}</article>)}</div>{!items.length&&<p className="empty-state">لا توجد فيديوهات بعد. ابدأ بالنشر!</p>}</section>;
 }
+function ExploreView({people,term,setTerm,onFollow,onChat}){return <section className="page-panel"><h2>استكشف المجتمع</h2><input className="page-search" value={term} onChange={e=>setTerm(e.target.value)} placeholder="ابحث عن شخص…"/>{people.filter(p=>(p.username||'').includes(term)||(p.display_name||'').includes(term)).map(p=><div className="person-row" key={p.id}><Avatar name={p.display_name||p.username}/><div><b>{p.display_name||p.username}</b><small>@{p.username}</small></div><button onClick={()=>onFollow(p)}>{p.followed?'إلغاء المتابعة':'متابعة'}</button><button onClick={()=>onChat(p)}>رسالة</button></div>)}</section>}
+function NotificationsView({items}){const labels={like:'أعجب بمنشورك',comment:'علّق على منشورك',follow:'بدأ بمتابعتك',reel_like:'أعجب بفيديوك',reel_comment:'علّق على فيديوك'};return <section className="page-panel"><h2>الإشعارات</h2>{items.map(n=><div className="notification-row" key={n.id}><b>{n.actor?.display_name||n.actor?.username||'عضو'}</b> {labels[n.type]||'تفاعل معك'}<small>{timeAgo(n.created_at)}</small></div>)}{!items.length&&<p>لا توجد إشعارات حتى الآن.</p>}</section>}
+function MessagesView({people,conversations,selected,items,draft,setDraft,onSelect,onSend,me}){return <section className="page-panel"><h2>الرسائل</h2>{selected?<><button onClick={()=>onSelect(null)}>← المحادثات</button><h3>{selected.name}</h3><div className="chat-messages">{items.map(m=><div key={m.id} className={m.sender_id===me?'chat-bubble mine':'chat-bubble'}>{m.content}</div>)}</div><form className="chat-compose" onSubmit={onSend}><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="اكتب رسالة…"/><button className="btn btn-primary">إرسال</button></form></>:<>{conversations.map(c=><button className="person-row" key={c.id} onClick={()=>onSelect(c.contact)}>{c.contact?.display_name||c.contact?.username}</button>)}<h3>ابدأ محادثة</h3>{people.map(p=><button className="person-row" key={p.id} onClick={()=>onSelect(p)}>{p.display_name||p.username}</button>)}</>}</section>}
+function ProfileView({draft,setDraft,onSave,busy,email}){return <section className="page-panel"><h2>الملف الشخصي</h2><form className="profile-form" onSubmit={onSave}><label>اسم العرض<input value={draft.display_name} onChange={e=>setDraft(v=>({...v,display_name:e.target.value}))}/></label><label>اسم المستخدم<input value={draft.username} onChange={e=>setDraft(v=>({...v,username:e.target.value}))}/></label><label>نبذة عنك<textarea value={draft.bio} onChange={e=>setDraft(v=>({...v,bio:e.target.value}))}/></label><p>{email}</p><button className="btn btn-primary" disabled={busy}>{busy?'جارٍ الحفظ…':'حفظ التغييرات'}</button></form></section>}
+
 function Icon({name}) {
   const paths = {
     home:<><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
@@ -64,6 +69,15 @@ export default function App() {
   const [liked,setLiked] = useState({});
   const [commentText,setCommentText] = useState({});
   const [openComments,setOpenComments] = useState(null);
+  const [people,setPeople]=useState([]);
+  const [searchTerm,setSearchTerm]=useState('');
+  const [notifications,setNotifications]=useState([]);
+  const [conversations,setConversations]=useState([]);
+  const [selectedChat,setSelectedChat]=useState(null);
+  const [chatMessages,setChatMessages]=useState([]);
+  const [chatDraft,setChatDraft]=useState('');
+  const [profileDraft,setProfileDraft]=useState({username:'',display_name:'',bio:''});
+  const [savingProfile,setSavingProfile]=useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({data})=>setSession(data.session));
@@ -80,6 +94,15 @@ export default function App() {
   },[session]);
 
   useEffect(() => { loadPosts(); },[session]);
+  useEffect(()=>{if(profile)setProfileDraft({username:profile.username||'',display_name:profile.display_name||'',bio:profile.bio||''})},[profile]);
+  useEffect(()=>{if(!session?.user)return;if(activeNav==='search')loadPeople();if(activeNav==='heart')loadNotifications();if(activeNav==='send')loadConversations()},[activeNav,session]);
+  async function loadPeople(){const {data,error}=await supabase.from('profiles').select('id,username,display_name,avatar_url').neq('id',session.user.id).limit(60);if(error){setMessage(error.message);return}const {data:f}=await supabase.from('follows').select('following_id').eq('follower_id',session.user.id);const ids=new Set((f||[]).map(x=>x.following_id));setPeople((data||[]).map(p=>({...p,followed:ids.has(p.id)})))}
+  async function loadNotifications(){const {data,error}=await supabase.from('notifications').select('id,type,created_at,actor:profiles!notifications_actor_id_fkey(username,display_name)').order('created_at',{ascending:false}).limit(50);if(error)setMessage(error.message);else setNotifications(data||[])}
+  async function loadConversations(){const {data,error}=await supabase.from('conversations').select('id,user_one,user_two').or('user_one.eq.'+session.user.id+',user_two.eq.'+session.user.id);if(error){setMessage(error.message);return}const rows=data||[],ids=rows.map(x=>x.user_one===session.user.id?x.user_two:x.user_one);const {data:ps}=ids.length?await supabase.from('profiles').select('id,username,display_name').in('id',ids):{data:[]};setConversations(rows.map(x=>({...x,contact:(ps||[]).find(p=>p.id===(x.user_one===session.user.id?x.user_two:x.user_one))})))}
+  async function openChat(p){if(!p){setSelectedChat(null);return}let conv=conversations.find(x=>x.contact?.id===p.id);if(!conv){const {data,error}=await supabase.from('conversations').insert({user_one:session.user.id,user_two:p.id}).select().single();if(error){setMessage(error.message);return}conv=data}setSelectedChat({...p,conversation_id:conv.id,name:p.display_name||p.username});const {data,error}=await supabase.from('messages').select('id,sender_id,content').eq('conversation_id',conv.id).order('created_at');if(error)setMessage(error.message);else setChatMessages(data||[]);loadConversations()}
+  async function sendChat(e){e.preventDefault();if(!chatDraft.trim()||!selectedChat)return;const {error}=await supabase.from('messages').insert({conversation_id:selectedChat.conversation_id,sender_id:session.user.id,content:chatDraft.trim()});if(error)setMessage(error.message);else{setChatDraft('');const {data}=await supabase.from('messages').select('id,sender_id,content').eq('conversation_id',selectedChat.conversation_id).order('created_at');setChatMessages(data||[])}}
+  async function followPerson(p){const {error}=p.followed?await supabase.from('follows').delete().eq('follower_id',session.user.id).eq('following_id',p.id):await supabase.from('follows').insert({follower_id:session.user.id,following_id:p.id});if(error)setMessage(error.message);else{setPeople(v=>v.map(x=>x.id===p.id?{...x,followed:!p.followed}:x));if(!p.followed)await supabase.from('notifications').insert({user_id:p.id,actor_id:session.user.id,type:'follow'})}}
+  async function saveProfile(e){e.preventDefault();setSavingProfile(true);const {error}=await supabase.from('profiles').update({username:profileDraft.username.trim(),display_name:profileDraft.display_name.trim(),bio:profileDraft.bio.trim(),updated_at:new Date().toISOString()}).eq('id',session.user.id);if(error)setMessage(error.message);else{const {data}=await supabase.from('profiles').select('*').eq('id',session.user.id).single();setProfile(data);setMessage('تم حفظ الملف الشخصي.')}setSavingProfile(false)}
 
   async function loadPosts() {
     setLoading(true);
@@ -147,14 +170,14 @@ export default function App() {
       <a className="brand" href="#" onClick={()=>setActiveNav('home')}><span className="brand-mark">و</span><span>وِصال</span></a>
       <div className="top-search"><Icon name="search"/><input placeholder="ابحث في وِصال..." aria-label="بحث"/></div>
       <div className="top-actions">
-        {session ? <button className="profile-chip" onClick={()=>setActiveNav('profile')}><Avatar name={displayName} url={profile?.avatar_url}/><span>{displayName}</span></button> : <button className="btn btn-primary" onClick={()=>{setAuthMode('login');setAuthOpen(true)}}>تسجيل الدخول</button>}
+        {session ? <button className="profile-chip" onClick={()=>setActiveNav('user')}><Avatar name={displayName} url={profile?.avatar_url}/><span>{displayName}</span></button> : <button className="btn btn-primary" onClick={()=>{setAuthMode('login');setAuthOpen(true)}}>تسجيل الدخول</button>}
       </div>
     </header>
 
     <div className="layout">
       <aside className="sidebar">
         <nav>
-          {[['home','الرئيسية'],['reels','Reels'],['search','استكشف'],['send','الرسائل'],['heart','الإشعارات'],['user','الملف الشخصي']].map(([id,label])=><button key={id} className={activeNav===id?'nav-item active':'nav-item'} onClick={()=>{setActiveNav(id);if(id==='profile'&&!session)setAuthOpen(true)}}><Icon name={id}/><span>{label}</span>{id==='heart'&&<i className="nav-dot"/>}</button>)}
+          {[['home','الرئيسية'],['reels','Reels'],['search','استكشف'],['send','الرسائل'],['heart','الإشعارات'],['user','الملف الشخصي']].map(([id,label])=><button key={id} className={activeNav===id?'nav-item active':'nav-item'} onClick={()=>{setActiveNav(id);if(id==='user'&&!session)setAuthOpen(true)}}><Icon name={id}/><span>{label}</span>{id==='heart'&&<i className="nav-dot"/>}</button>)}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-note"><span className="note-spark">✦</span><strong>مساحتك، حكايتك</strong><p>شارك لحظاتك وابقَ قريباً ممن تحب.</p></div>
@@ -165,7 +188,7 @@ export default function App() {
       <main className="feed-column">
         <section className="welcome-row"><div><span className="eyebrow">مساحة تجمعنا</span><h1>أهلاً بك في وِصال <span>✦</span></h1><p>شارك لحظتك، واكتشف حكايات الآخرين.</p></div><div className="welcome-orb">و</div></section>
 
-        {activeNav==='reels' ? <ReelsView onMessage={setMessage}/> : <><section className="stories-card">
+        {activeNav==='reels' ? <ReelsView onMessage={setMessage} session={session}/> : activeNav==='search' ? <ExploreView people={people} term={searchTerm} setTerm={setSearchTerm} onFollow={followPerson} onChat={openChat}/> : activeNav==='heart' ? <NotificationsView items={notifications}/> : activeNav==='send' ? <MessagesView people={people} conversations={conversations} selected={selectedChat} items={chatMessages} draft={chatDraft} setDraft={setChatDraft} onSelect={openChat} onSend={sendChat} me={session?.user?.id}/> : activeNav==='user' ? (session ? <ProfileView draft={profileDraft} setDraft={setProfileDraft} onSave={saveProfile} busy={savingProfile} email={session.user.email}/> : <section className='page-panel'>سجّل الدخول لعرض ملفك الشخصي.</section>) : <><section className="stories-card">
           <div className="section-heading"><h2>القصص</h2><button onClick={()=>setMessage('ميزة القصص قيد التجهيز.')}>عرض الكل</button></div>
           <div className="stories-list">{stories.map((s,i)=><button key={s.name} className="story" onClick={()=>s.own?(!session?setAuthOpen(true):setMessage('إضافة القصص ستكون متاحة قريباً.')):setMessage('القصص ستكون متاحة قريباً.')}><span className={`story-ring ${s.color||''} ${s.own?'own':''}`}><span>{s.initials}</span></span><small>{s.name}</small></button>)}</div>
         </section>
@@ -191,13 +214,13 @@ export default function App() {
       </main>
 
       <aside className="right-column">
-        <section className="profile-summary"><div className="summary-cover"/><div className="summary-body"><Avatar name={displayName} url={profile?.avatar_url} size="xl"/><strong>{displayName}</strong><span>@{profile?.username||'انضم_إلى_وصال'}</span><div className="summary-stats"><div><b>{posts.filter(p=>!p.demo&&p.user_id===session?.user?.id).length}</b><small>منشوراتي</small></div><div><b>0</b><small>متابعون</small></div><div><b>0</b><small>أتابع</small></div></div><button className="btn btn-outline" onClick={()=>session?setActiveNav('profile'):setAuthOpen(true)}>{session?'عرض الملف الشخصي':'انضم إلى وِصال'}</button></div></section>
+        <section className="profile-summary"><div className="summary-cover"/><div className="summary-body"><Avatar name={displayName} url={profile?.avatar_url} size="xl"/><strong>{displayName}</strong><span>@{profile?.username||'انضم_إلى_وصال'}</span><div className="summary-stats"><div><b>{posts.filter(p=>!p.demo&&p.user_id===session?.user?.id).length}</b><small>منشوراتي</small></div><div><b>0</b><small>متابعون</small></div><div><b>0</b><small>أتابع</small></div></div><button className="btn btn-outline" onClick={()=>session?setActiveNav('user'):setAuthOpen(true)}>{session?'عرض الملف الشخصي':'انضم إلى وِصال'}</button></div></section>
         <section className="suggestions"><div className="section-heading"><h2>اقتراحات لك</h2><button onClick={()=>setMessage('سنضيف اقتراحات المتابعة قريباً.')}>عرض الكل</button></div>{['نور أحمد','ليان خالد','عمر سامي'].map((n,i)=><div className="suggestion" key={n}><Avatar name={n} size="sm"/><div><b>{n}</b><small>قد تعرفه</small></div><button onClick={()=>session?setMessage('المتابعة قيد التجهيز.'):setAuthOpen(true)}>متابعة</button></div>)}</section>
         <div className="footer-links">حول وِصال · الخصوصية · المساعدة<br/>© 2026 وِصال</div>
       </aside>
     </div>
 
-    <nav className="mobile-nav">{[['home','الرئيسية'],['reels','Reels'],['plus','نشر'],['heart','الإشعارات'],['user','حسابي']].map(([id,label])=><button key={id} className={activeNav===id?'active':''} onClick={()=>id==='plus'?setAuthOpen(!session):setActiveNav(id)}><Icon name={id}/><small>{label}</small></button>)}</nav>
+    <nav className="mobile-nav">{[['home','الرئيسية'],['reels','Reels'],['plus','نشر'],['heart','الإشعارات'],['user','حسابي']].map(([id,label])=><button key={id} className={activeNav===id?'active':''} onClick={()=>id==='plus'?(!session?setAuthOpen(true):setActiveNav('home')):setActiveNav(id)}><Icon name={id}/><small>{label}</small></button>)}</nav>
 
     {message&&<div className="toast" role="status"><span>{message}</span><button onClick={()=>setMessage('')}><Icon name="close"/></button></div>}
 
