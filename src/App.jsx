@@ -17,6 +17,7 @@ function ReelsView({session,onMessage,onRequireAuth}) {
   const [uploading,setUploading] = useState(false);
   const [caption,setCaption] = useState('');
   const [videoFile,setVideoFile] = useState(null);
+  const [showUpload,setShowUpload] = useState(false);
   const [commentText,setCommentText] = useState({});
   const [openComments,setOpenComments] = useState(null);
   const [busyLike,setBusyLike] = useState({});
@@ -48,7 +49,7 @@ function ReelsView({session,onMessage,onRequireAuth}) {
       const {data:{publicUrl}}=supabase.storage.from('reels').getPublicUrl(path);
       const {error:insertError}=await supabase.from('reels').insert({user_id:session.user.id,video_url:publicUrl,caption:caption.trim()});
       if(insertError){await supabase.storage.from('reels').remove([path]);throw insertError;}
-      setCaption('');setVideoFile(null);
+      setCaption('');setVideoFile(null);setShowUpload(false);
       const input=document.getElementById('wisal-reel-file');if(input)input.value='';
       onMessage('Reel published successfully.');
       await loadReels();
@@ -79,13 +80,13 @@ function ReelsView({session,onMessage,onRequireAuth}) {
 
   return <section className="reels-page">
     <div className="reels-heading"><div><span className="eyebrow">Community videos</span><h2>Reels <span>✦</span></h2></div><span className="demo-pill">Real Reels</span></div>
-    {session?.user&&<form className="reel-upload-card" onSubmit={publishReel}>
+    {session?.user&&<div className="reel-create-wrap"><button type="button" className="btn btn-primary" onClick={()=>setShowUpload(v=>!v)}>{showUpload?'Cancel':'＋ Create Reel'}</button>{showUpload&&<form className="reel-upload-card" onSubmit={publishReel}>
       <strong>Share a short video</strong>
       <input id="wisal-reel-file" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e=>setVideoFile(e.target.files?.[0]||null)}/>
       <input value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Add a caption (optional)" maxLength="500"/>
       <button className="btn btn-primary" disabled={uploading||!videoFile}>{uploading?'Uploading video…':'Publish Reel'}</button>
       <small>MP4, WebM or MOV · up to 200 MB</small>
-    </form>}
+    </form>}</div>}
     {loading?<div className="loading-card"><span className="spinner"/> Loading Reels…</div>:reels.length===0?<div className="empty-state"><strong>No videos yet</strong><p>Be the first to share a short video.</p>{!session?.user&&<button className="btn btn-primary" onClick={onRequireAuth}>Log in to share</button>}</div>:<div className="reels-feed">{reels.map(reel=>{
       const author=reel.profiles?.display_name||reel.profiles?.username||'Wisal member';
       const liked=reel.reel_likes?.some(item=>item.user_id===session?.user?.id);
