@@ -95,7 +95,7 @@ export default function App() {
 
   useEffect(() => { loadPosts(); },[session]);
   useEffect(()=>{if(profile)setProfileDraft({username:profile.username||'',display_name:profile.display_name||'',bio:profile.bio||''})},[profile]);
-  useEffect(()=>{if(!session?.user)return;if(activeNav==='search')loadPeople();if(activeNav==='heart')loadNotifications();if(activeNav==='send')loadConversations()},[activeNav,session]);
+  useEffect(()=>{if(!session?.user)return;if(activeNav==='search')loadPeople();if(activeNav==='heart')loadNotifications();if(activeNav==='send'){loadConversations();loadPeople()}},[activeNav,session]);
   async function loadPeople(){const {data,error}=await supabase.from('profiles').select('id,username,display_name,avatar_url').neq('id',session.user.id).limit(60);if(error){setMessage(error.message);return}const {data:f}=await supabase.from('follows').select('following_id').eq('follower_id',session.user.id);const ids=new Set((f||[]).map(x=>x.following_id));setPeople((data||[]).map(p=>({...p,followed:ids.has(p.id)})))}
   async function loadNotifications(){const {data,error}=await supabase.from('notifications').select('id,type,created_at,actor:profiles!notifications_actor_id_fkey(username,display_name)').order('created_at',{ascending:false}).limit(50);if(error)setMessage(error.message);else setNotifications(data||[])}
   async function loadConversations(){const {data,error}=await supabase.from('conversations').select('id,user_one,user_two').or('user_one.eq.'+session.user.id+',user_two.eq.'+session.user.id);if(error){setMessage(error.message);return}const rows=data||[],ids=rows.map(x=>x.user_one===session.user.id?x.user_two:x.user_one);const {data:ps}=ids.length?await supabase.from('profiles').select('id,username,display_name').in('id',ids):{data:[]};setConversations(rows.map(x=>({...x,contact:(ps||[]).find(p=>p.id===(x.user_one===session.user.id?x.user_two:x.user_one))})))}
@@ -150,7 +150,7 @@ export default function App() {
       ? await supabase.from('likes').delete().eq('post_id',post.id).eq('user_id',session.user.id)
       : await supabase.from('likes').insert({post_id:post.id,user_id:session.user.id});
     if(result.error){setLiked(v=>({...v,[post.id]:already}));setMessage(result.error.message)}
-    else loadPosts();
+    else {if(!already&&post.profiles?.id!==session.user.id)await supabase.from('notifications').insert({user_id:post.user_id,actor_id:session.user.id,type:'like',post_id:post.id});loadPosts();}
   }
 
   async function addComment(post) {
@@ -159,7 +159,7 @@ export default function App() {
     if(!value || post.demo) return;
     const {error}=await supabase.from('comments').insert({post_id:post.id,user_id:session.user.id,content:value});
     if(error) setMessage(error.message);
-    else {setCommentText(v=>({...v,[post.id]:''}));loadPosts();}
+    else {if(post.user_id!==session.user.id)await supabase.from('notifications').insert({user_id:post.user_id,actor_id:session.user.id,type:'comment',post_id:post.id});setCommentText(v=>({...v,[post.id]:''}));loadPosts();}
   }
 
   const displayName = profile?.display_name || profile?.username || session?.user?.email?.split('@')[0] || 'ضيف';
@@ -220,7 +220,7 @@ export default function App() {
       </aside>
     </div>
 
-    <nav className="mobile-nav">{[['home','الرئيسية'],['reels','Reels'],['plus','نشر'],['heart','الإشعارات'],['user','حسابي']].map(([id,label])=><button key={id} className={activeNav===id?'active':''} onClick={()=>id==='plus'?(!session?setAuthOpen(true):setActiveNav('home')):setActiveNav(id)}><Icon name={id}/><small>{label}</small></button>)}</nav>
+    <nav className="mobile-nav">{[['home','الرئيسية'],['reels','Reels'],['search','استكشف'],['send','الرسائل'],['heart','الإشعارات'],['user','حسابي']].map(([id,label])=><button key={id} className={activeNav===id?'active':''} onClick={()=>{if((id==='send'||id==='user'||id==='heart')&&!session){setAuthOpen(true);return}setActiveNav(id)}}><Icon name={id}/><small>{label}</small></button>)}</nav>
 
     {message&&<div className="toast" role="status"><span>{message}</span><button onClick={()=>setMessage('')}><Icon name="close"/></button></div>}
 
