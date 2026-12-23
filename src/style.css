@@ -732,3 +732,48 @@ img,video{max-width:100%}
  .media-editor-preview video{max-height:40dvh}
  .media-trim-times{gap:10px}
 }
+
+
+/* Instagram-inspired upload studios for Reels and Stories */
+.reel-creator{gap:13px!important}
+.creator-step-head{display:grid;gap:4px}
+.creator-step-head>span,.story-creator header>div>span{font-size:9px;letter-spacing:.16em;font-weight:850;color:var(--purple)}
+.creator-step-head>b{font-size:17px;color:var(--ink)}
+.creator-step-head>small{font-size:11px;color:var(--muted)}
+.creator-picker{min-height:190px;border:1.5px dashed #cfc5f1;border-radius:18px;background:linear-gradient(145deg,#faf8ff,#f0ecfc);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center;color:var(--ink);cursor:pointer}
+.creator-picker>span{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--purple);font-size:30px;box-shadow:0 5px 18px #3c2b7315}
+.creator-picker>b{font-size:13px}
+.creator-picker>small{font-size:10px;color:var(--muted)}
+.creator-hidden-input{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
+.creator-video-preview{position:relative;overflow:hidden;border-radius:16px;background:#100e18}
+.creator-video-preview video{display:block;width:100%;max-height:56vh;aspect-ratio:9/16;object-fit:contain;background:#100e18}
+.creator-remove{position:absolute;right:10px;bottom:10px;padding:8px 13px;border:1px solid #ffffff75;border-radius:999px;background:#171421b8;color:#fff;font-size:10px}
+.creator-caption-label{display:grid;gap:7px;font-size:11px;font-weight:750;color:var(--ink)}
+.creator-caption-label textarea,.story-creator-tools textarea{width:100%;resize:vertical;border:1px solid #e7e2f1;border-radius:12px;padding:11px 12px;background:#fbfaff;color:var(--ink);font:inherit;font-size:12px;outline-color:#b9aaff}
+.creator-caption-count{text-align:right;margin-top:-9px;color:var(--muted);font-size:9px}
+.creator-share{width:100%;min-height:44px}
+.story-creator-backdrop{z-index:55;background:#090812eF;backdrop-filter:blur(10px);padding:12px}
+.story-creator{width:min(100%,440px);max-height:94dvh;overflow:auto;border:1px solid #ffffff2a;border-radius:22px;background:#171421;color:#fff;box-shadow:0 25px 90px #0009;display:flex;flex-direction:column}
+.story-creator>header{display:flex;align-items:center;gap:12px;padding:13px 15px}
+.story-creator>header>button{width:34px;height:34px;border:1px solid #ffffff28;border-radius:50%;background:#ffffff12;color:#fff;font-size:22px}
+.story-creator header>div{display:grid;gap:3px;flex:1}
+.story-creator header>div>b{font-size:14px}
+.story-creator header>small{font-size:9px;color:#c9c2dc;letter-spacing:.12em}
+.story-creator-preview{position:relative;width:100%;height:min(56dvh,560px);min-height:240px;display:grid;place-items:center;overflow:hidden;background:#08070b}
+.story-creator-preview img,.story-creator-preview video{width:100%;height:100%;object-fit:contain}
+.story-creator-preview>p{position:absolute;left:14px;right:14px;bottom:14px;margin:0;padding:10px 13px;border-radius:12px;background:#17142185;color:#fff;text-align:center;font-size:14px;white-space:pre-wrap;backdrop-filter:blur(8px)}
+.story-creator-tools{display:grid;gap:7px;padding:13px 15px}
+.story-creator-tools>label{font-size:11px;font-weight:750}
+.story-creator-tools textarea{min-height:64px;background:#ffffff10;border-color:#ffffff26;color:#fff}
+.story-creator-tools textarea::placeholder{color:#aaa3ba}
+.story-creator-tools>small{font-size:9px;color:#b8b1c8;text-align:right}
+.story-creator>footer{display:flex;gap:10px;padding:0 15px 15px}
+.story-creator>footer button{flex:1;min-height:42px;margin:0}
+.story-creator>footer .btn-outline{background:#ffffff12;border-color:#ffffff2a;color:#fff}
+@media(max-width:700px){
+ .reel-creator{padding:13px!important}
+ .creator-picker{min-height:180px}
+ .creator-video-preview video{max-height:48dvh}
+ .story-creator{width:100%;max-height:calc(100dvh - 20px);border-radius:20px}
+ .story-creator-preview{height:min(53dvh,520px);min-height:210px}
+}
