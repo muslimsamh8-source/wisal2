@@ -137,3 +137,15 @@ input,textarea{direction:ltr;text-align:left}
 .welcome-row{flex-direction:row-reverse}
 .section-heading{flex-direction:row-reverse}
 .composer-top{flex-direction:row-reverse}
+
+
+/* Followers and following lists */
+.summary-stat-button{display:grid;justify-items:center;gap:3px;border:0;background:transparent;padding:0;color:inherit;cursor:pointer}
+.summary-stat-button b{font-size:13px;color:var(--ink)}
+.summary-stat-button small{font-size:9px;color:#a09bad}
+.summary-stat-button:hover b,.summary-stat-button:hover small{color:var(--purple)}
+.follow-list-modal{position:relative;width:min(100%,430px);max-height:min(80vh,650px);overflow:auto;background:#fff;border-radius:18px;padding:20px;box-shadow:0 20px 80px #100b2a45}
+.follow-list-heading{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-20px;background:#fff;padding:0 0 12px;z-index:1;border-bottom:1px solid var(--line)}
+.follow-list-heading h2{font-size:17px;margin:0}
+.follow-list-heading .modal-close{position:static;flex:none}
+.follow-list-modal .person-row{border-bottom:1px solid var(--line)}
