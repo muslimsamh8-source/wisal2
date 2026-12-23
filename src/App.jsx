@@ -435,7 +435,9 @@ export default function App() {
   const [openComments,setOpenComments] = useState(null);
   const [people,setPeople]=useState([]);
   const [searchTerm,setSearchTerm]=useState('');
-  const [peopleLoading,setPeopleLoading]=useState(false);\n  const [recommendations,setRecommendations]=useState(null);\n  const [recommendationsLoading,setRecommendationsLoading]=useState(false);
+  const [peopleLoading,setPeopleLoading]=useState(false);
+  const [recommendations,setRecommendations]=useState(null);
+  const [recommendationsLoading,setRecommendationsLoading]=useState(false);
   const peopleSearchRequestRef=useRef(0);
   const [notifications,setNotifications]=useState([]);
   const [unreadNotificationCount,setUnreadNotificationCount]=useState(0);
