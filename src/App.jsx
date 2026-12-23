@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabase';
 
 const initials = (name='') => name.trim().slice(0,1) || 'W';
@@ -117,6 +117,60 @@ function NotificationsView({items,unreadCount,onMarkRead}) {
 }
 function MessagesView({people,conversations,selected,items,draft,setDraft,onSelect,onSend,me}) {
  const [filter,setFilter]=useState('');const [showPeople,setShowPeople]=useState(false);
+ const [callMode,setCallMode]=useState(null);const [callStatus,setCallStatus]=useState('');const [incomingCall,setIncomingCall]=useState(null);
+ const [localStream,setLocalStream]=useState(null);const [remoteStream,setRemoteStream]=useState(null);
+ const [muted,setMuted]=useState(false);const [cameraOn,setCameraOn]=useState(true);
+ const pcRef=useRef(null);const localVideoRef=useRef(null);const remoteVideoRef=useRef(null);const pendingIceRef=useRef([]);
+ async function sendCallSignal(targetId,payload){
+   const channel=supabase.channel('wisal-inbox:'+targetId+':'+selected?.conversation_id,{config:{private:true}});
+   await new Promise((resolve,reject)=>{let settled=false;channel.subscribe(status=>{if(status==='SUBSCRIBED'&&!settled){settled=true;resolve()}if(status==='CHANNEL_ERROR'&&!settled){settled=true;reject(new Error('Could not connect to call signaling.'))}});});
+   try{const result=await channel.send({type:'broadcast',event:'signal',payload});if(result!=='ok')throw new Error('Could not send call signal.');}finally{await supabase.removeChannel(channel);}
+ }
+ function closeCall(){
+   if(pcRef.current){pcRef.current.ontrack=null;pcRef.current.onicecandidate=null;pcRef.current.close();pcRef.current=null;}
+   setLocalStream(stream=>{stream?.getTracks().forEach(track=>track.stop());return null;});
+   setRemoteStream(stream=>{stream?.getTracks().forEach(track=>track.stop());return null;});
+   setCallMode(null);setCallStatus('');setIncomingCall(null);setMuted(false);setCameraOn(true);pendingIceRef.current=[];
+ }
+ async function getMedia(mode){
+   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Your browser does not support calls. Open Wisal using a modern browser over HTTPS.');
+   return navigator.mediaDevices.getUserMedia({audio:true,video:mode==='video'?{facingMode:'user'}:false});
+ }
+ function makePeer(stream,targetId){
+   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+   pcRef.current=pc;stream.getTracks().forEach(track=>pc.addTrack(track,stream));
+   pc.ontrack=event=>{if(event.streams?.[0])setRemoteStream(event.streams[0]);};
+   pc.onicecandidate=event=>{if(event.candidate)sendCallSignal(targetId,{type:'ice',candidate:event.candidate}).catch(err=>setCallStatus(err.message));};
+   pc.onconnectionstatechange=()=>{if(pc.connectionState==='connected')setCallStatus('Connected');if(['failed','disconnected'].includes(pc.connectionState))setCallStatus('Connection interrupted');};
+   return pc;
+ }
+ async function startCall(mode){
+   if(!selected||!me)return;
+   try{setCallMode(mode);setCallStatus('Calling…');const stream=await getMedia(mode);setLocalStream(stream);const pc=makePeer(stream,selected.id);const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendCallSignal(selected.id,{type:'offer',offer:pc.localDescription,mode,from:me,fromName:selected.name});}
+   catch(error){setCallStatus(error.message||'Could not start call.');closeCall();}
+ }
+ async function acceptCall(){
+   if(!incomingCall)return;
+   try{const call=incomingCall;setCallMode(call.mode);setCallStatus('Connecting…');const stream=await getMedia(call.mode);setLocalStream(stream);const pc=makePeer(stream,call.from);await pc.setRemoteDescription(new RTCSessionDescription(call.offer));for(const candidate of pendingIceRef.current.splice(0))await pc.addIceCandidate(new RTCIceCandidate(candidate));const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendCallSignal(call.from,{type:'answer',answer:pc.localDescription});setIncomingCall(null);}
+   catch(error){setCallStatus(error.message||'Could not accept call.');closeCall();}
+ }
+ async function toggleMute(){if(!localStream)return;const next=!muted;localStream.getAudioTracks().forEach(track=>track.enabled=!next);setMuted(next);}
+ async function toggleCamera(){if(!localStream)return;const next=!cameraOn;localStream.getVideoTracks().forEach(track=>track.enabled=next);setCameraOn(next);}
+ useEffect(()=>{
+   if(!selected?.conversation_id||!me)return;
+   const channel=supabase.channel('wisal-inbox:'+me+':'+selected.conversation_id,{config:{private:true}});
+   channel.on('broadcast',{event:'signal'},async({payload})=>{try{
+     if(payload.type==='offer'&&!callMode&&!incomingCall){setIncomingCall(payload);setCallStatus('Incoming '+payload.mode+' call');}
+     else if(payload.type==='answer'&&pcRef.current){await pcRef.current.setRemoteDescription(new RTCSessionDescription(payload.answer));for(const candidate of pendingIceRef.current.splice(0))await pcRef.current.addIceCandidate(new RTCIceCandidate(candidate));}
+     else if(payload.type==='ice'&&pcRef.current){if(pcRef.current.remoteDescription)await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));else pendingIceRef.current.push(payload.candidate);}
+     else if(payload.type==='hangup')closeCall();
+   }catch(error){setCallStatus(error.message||'Call signaling error.');}}).subscribe();
+   return()=>{supabase.removeChannel(channel);closeCall();};
+ },[selected?.conversation_id,me]);
+ useEffect(()=>{if(localVideoRef.current&&localStream)localVideoRef.current.srcObject=localStream;},[localStream,callMode]);
+ useEffect(()=>{if(remoteVideoRef.current&&remoteStream)remoteVideoRef.current.srcObject=remoteStream;},[remoteStream,callMode]);
+ async function endCall(){try{if(selected?.id)await sendCallSignal(selected.id,{type:'hangup'});}catch{}closeCall();}
+
  const visible=conversations.filter(c=>(c.contact?.display_name||c.contact?.username||'').toLowerCase().includes(filter.toLowerCase()));
  const formatTime=value=>value?new Date(value).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'';
  return <section className={selected?'wa-layout has-chat':'wa-layout'}>
@@ -125,7 +179,7 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
    {showPeople&&<div className="wa-people"><b>Start a conversation</b>{people.filter(p=>(p.display_name||p.username||'').toLowerCase().includes(filter.toLowerCase())).slice(0,12).map(p=><button key={p.id} onClick={()=>{onSelect(p);setShowPeople(false);setFilter('')}}><Avatar name={p.display_name||p.username} url={p.avatar_url}/><span>{p.display_name||p.username||'Wisal member'}<small>@{p.username||'member'}</small></span></button>)}</div>}
    <div className="wa-chat-list">{visible.map(c=><button key={c.id} className={selected?.conversation_id===c.id?'wa-chat-row active':'wa-chat-row'} onClick={()=>onSelect(c.contact)}><Avatar name={c.contact?.display_name||c.contact?.username} url={c.contact?.avatar_url} size="lg"/><span className="wa-chat-info"><b>{c.contact?.display_name||c.contact?.username||'Conversation'}</b><small>{c.lastMessage||'Start a conversation'}</small></span><time>{formatTime(c.lastMessageAt)}</time></button>)}{!visible.length&&!showPeople&&<div className="wa-list-empty">No chats found. Start a new conversation.</div>}</div>
   </aside>
-  <div className="wa-chat-pane">{selected?<><header className="wa-chat-head"><button className="wa-back" onClick={()=>onSelect(null)}>‹</button><Avatar name={selected.name} url={selected.avatar_url}/><div><b>{selected.name}</b><small>Wisal conversation</small></div></header><div className="wa-message-area">{items.length===0&&<div className="wa-first-message">This is the beginning of your conversation. Say hello 👋</div>}{items.map(m=><div key={m.id} className={m.sender_id===me?'wa-message mine':'wa-message'}><p>{m.content}</p><time>{formatTime(m.created_at)}</time></div>)}</div><form className="wa-compose" onSubmit={onSend}><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Type a message" aria-label="Type a message"/><button disabled={!draft.trim()} aria-label="Send message"><Icon name="send"/></button></form></>:<div className="wa-welcome"><div className="wa-welcome-mark">W</div><h2>Keep your conversations close</h2><p>Choose a chat to continue, or start a new conversation with someone in Wisal.</p><button onClick={()=>setShowPeople(true)}>＋ New chat</button></div>}</div>
+  <div className="wa-chat-pane">{selected?<><header className="wa-chat-head"><button className="wa-back" onClick={()=>onSelect(null)}>‹</button><Avatar name={selected.name} url={selected.avatar_url}/><div><b>{selected.name}</b><small>Wisal conversation</small></div><div className="wa-call-actions"><button type="button" aria-label="Voice call" title="Voice call" onClick={()=>startCall('audio')}><Icon name="phone"/></button><button type="button" aria-label="Video call" title="Video call" onClick={()=>startCall('video')}><Icon name="video"/></button></div></header>{(callMode||incomingCall)&&<div className="wisal-call-panel">{incomingCall&&!callMode?<><div className="wisal-call-avatar"><Avatar name={incomingCall.fromName||selected.name} url={selected.avatar_url} size="xl"/></div><b>Incoming {incomingCall.mode==='video'?'video':'voice'} call</b><span>{incomingCall.fromName||selected.name}</span><div className="wisal-call-controls"><button className="accept" onClick={acceptCall}>Accept</button><button className="decline" onClick={endCall}>Decline</button></div></>:<><div className="wisal-call-videos">{callMode==='video'&&<video ref={remoteVideoRef} autoPlay playsInline className="wisal-remote-video"/>}{callMode==='video'&&<video ref={localVideoRef} autoPlay muted playsInline className="wisal-local-video"/>}{callMode==='audio'&&<div className="wisal-audio-avatar"><Avatar name={selected.name} url={selected.avatar_url} size="xl"/></div>}</div><b>{callMode==='video'?'Video call':'Voice call'}</b><span>{callStatus||'Connecting…'}</span><div className="wisal-call-controls">{callMode==='video'&&<button onClick={toggleCamera}>{cameraOn?'Camera off':'Camera on'}</button>}<button onClick={toggleMute}>{muted?'Unmute':'Mute'}</button><button className="decline" onClick={endCall}>End call</button></div></>}</div>}<div className="wa-message-area">{items.length===0&&<div className="wa-first-message">This is the beginning of your conversation. Say hello 👋</div>}{items.map(m=><div key={m.id} className={m.sender_id===me?'wa-message mine':'wa-message'}><p>{m.content}</p><time>{formatTime(m.created_at)}</time></div>)}</div><form className="wa-compose" onSubmit={onSend}><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Type a message" aria-label="Type a message"/><button disabled={!draft.trim()} aria-label="Send message"><Icon name="send"/></button></form></>:<div className="wa-welcome"><div className="wa-welcome-mark">W</div><h2>Keep your conversations close</h2><p>Choose a chat to continue, or start a new conversation with someone in Wisal.</p><button onClick={()=>setShowPeople(true)}>＋ New chat</button></div>}</div>
  </section>;
 }
 function ProfileView({draft,setDraft,onSave,busy,email,profile,posts,followStats,onOpenFollowList}) {
@@ -158,7 +212,9 @@ function Icon({name}) {
     grid:<><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
     more:<><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,
     logout:<><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></>,
-    close:<><path d="m18 6-12 12M6 6l12 12"/></>
+    close:<><path d="m18 6-12 12M6 6l12 12"/></>,
+    phone:<><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.4 2.7a2 2 0 0 1-.6 1.7L7 9.9a16 16 0 0 0 6 6l1.8-1.9a2 2 0 0 1 1.7-.6l2.7.4a2 2 0 0 1 1.8 2.1Z"/></>,
+    video:<><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></>
   };
   return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]||paths.home}</svg>;
 }
@@ -366,7 +422,7 @@ export default function App() {
       </aside>
 
       <main className="feed-column">
-        {activeNav==='saved' ? <section className='page-panel'><h2>Saved posts</h2>{savedPosts.length?savedPosts.map(post=><article className='post-card' key={post.id}><div className='post-head'><div className='author'><Avatar name={post.profiles?.display_name||post.profiles?.username} url={post.profiles?.avatar_url}/><div><strong>{post.profiles?.display_name||post.profiles?.username||'Wisal member'}</strong><small>@{post.profiles?.username||'wisal_member'} · {timeAgo(post.created_at)}</small></div></div><button className='icon-button' onClick={()=>toggleSavePost(post)} aria-label='Remove from saved'><Icon name='bookmark'/></button></div><p className='post-content'>{post.content}</p>{post.media_url&&(post.media_type==='video'?<video className='post-media' src={post.media_url} controls playsInline preload='metadata'/>:<img className='post-media' src={post.media_url} alt='Post attachment'/>)}<button className='action' onClick={()=>sharePost(post)}><Icon name='send'/><span>Share</span></button></article>):<p className='empty-state'>You haven't saved any posts yet.</p>}</section> : activeNav==='reels' ? <ReelsView onMessage={setMessage} session={session} onRequireAuth={()=>{setAuthMode('login');setAuthOpen(true)}}/> : activeNav==='search' ? <ExploreView people={people} term={searchTerm} setTerm={setSearchTerm} onFollow={followPerson} onChat={openChat}/> : activeNav==='heart' ? <NotificationsView items={notifications} unreadCount={unreadNotificationCount} onMarkRead={markNotificationsRead}/> : activeNav==='send' ? <MessagesView people={people} conversations={conversations} selected={selectedChat} items={chatMessages} draft={chatDraft} setDraft={setChatDraft} onSelect={openChat} onSend={sendChat} me={session?.user?.id}/> : activeNav==='public-profile' ? (viewedProfile ? <section className='public-profile-page'>
+        {activeNav==='saved' ? <section className='page-panel'><h2>Saved posts</h2>{savedPosts.length?savedPosts.map(post=><article className='post-card' key={post.id}><div className='post-head'><div className='author'><Avatar name={post.profiles?.display_name||post.profiles?.username} url={post.profiles?.avatar_url}/><div><strong>{post.profiles?.display_name||post.profiles?.username||'Wisal member'}</strong><small>@{post.profiles?.username||'wisal_member'} · {timeAgo(post.created_at)}</small></div></div><button className='icon-button' onClick={()=>toggleSavePost(post)} aria-label='Remove from saved'><Icon name='bookmark'/></button></div><p className='post-content'>{post.content}</p>{post.media_url&&(post.media_type==='video'?<video className='post-media' src={post.media_url} controls playsInline preload='metadata'/>:<img className='post-media' src={post.media_url} alt='Post attachment'/>)}<button className='action' onClick={()=>sharePost(post)}><Icon name='send'/><span>Share</span></button></article>):<p className='empty-state'>You haven't saved any posts yet.</p>}</section> : activeNav==='reels' ? <ReelsView onMessage={setMessage} session={session} onRequireAuth={()=>{setAuthMode('login');setAuthOpen(true)}}/> : activeNav==='search' ? <ExploreView people={people} term={searchTerm} setTerm={setSearchTerm} onFollow={followPerson} onChat={openChat}/> : activeNav==='heart' ? <NotificationsView items={notifications} unreadCount={unreadNotificationCount} onMarkRead={markNotificationsRead}/> : activeNav==='send' ? <MessagesView session={session} people={people} conversations={conversations} selected={selectedChat} items={chatMessages} draft={chatDraft} setDraft={setChatDraft} onSelect={openChat} onSend={sendChat} me={session?.user?.id}/> : activeNav==='public-profile' ? (viewedProfile ? <section className='public-profile-page'>
           <div className='public-profile-topbar'><button className='public-back-btn' onClick={()=>setActiveNav('home')} aria-label='Back to feed'>‹</button><div><strong>{viewedProfile.username||'Wisal member'}</strong><small>Wisal profile</small></div><button className='public-more-btn' onClick={()=>{if(navigator.share)navigator.share({title:'Wisal profile',url:window.location.href}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(window.location.href).then(()=>setMessage('Profile link copied.'))}}>•••</button></div>
           <div className='public-profile-summary'><div className='public-avatar-wrap'><Avatar name={viewedProfile.display_name||viewedProfile.username} url={viewedProfile.avatar_url} size='xl'/><span className='public-avatar-glow'></span></div><div className='public-profile-stats'><div><b>{viewedProfilePosts.length}</b><span>Posts</span></div><button type='button' onClick={()=>openFollowList('followers',viewedProfile.id)}><b>{viewedProfileStats.followers}</b><span>Followers</span></button><button type='button' onClick={()=>openFollowList('following',viewedProfile.id)}><b>{viewedProfileStats.following}</b><span>Following</span></button></div></div>
           <div className='public-profile-bio'><h2>{viewedProfile.display_name||viewedProfile.username||'Wisal member'}</h2><span className='public-username'>@{viewedProfile.username||'member'}</span><p>{viewedProfile.bio||'Welcome to my Wisal profile.'}</p></div>
