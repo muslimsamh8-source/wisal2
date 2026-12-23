@@ -486,7 +486,8 @@ export default function App() {
     return ()=>{alive=false};
   },[session]);
 
-  useEffect(() => { loadPosts(); },[session]);\n  useEffect(()=>{if(session?.user?.id)loadRecommendations();else setRecommendations(null)},[session?.user?.id]);
+  useEffect(() => { loadPosts(); },[session]);
+  useEffect(()=>{if(session?.user?.id)loadRecommendations();else setRecommendations(null)},[session?.user?.id]);
   useEffect(()=>{if(profile)setProfileDraft({username:profile.username||'',display_name:profile.display_name||'',bio:profile.bio||''})},[profile]);
   useEffect(()=>{if(activeNav==='home')loadPeople();if(!session?.user)return;if(activeNav==='heart')loadNotifications();if(activeNav==='send'){loadConversations();loadPeople()}},[activeNav,session]);
   useEffect(()=>{if(session?.user?.id){loadFollowStats();loadSavedPosts();loadNotifications();}else{setFollowStats({followers:0,following:0});setSavedPostIds([]);setSavedPosts([]);setNotifications([]);setUnreadNotificationCount(0)}},[session?.user?.id]);
@@ -764,7 +765,9 @@ export default function App() {
           <div className="composer-bottom"><label className="composer-attach" htmlFor="wisal-post-file"><Icon name="plus"/> Photo / video</label><input id="wisal-post-file" className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" onChange={e=>{const file=e.target.files?.[0]||null;setPostMediaFile(file);setMediaReady(false);setMediaFilter('none');setMediaRotation(0);setMediaRatio('original');setVideoTrimStart(0);setVideoTrimEnd(0);setVideoDuration(0);if(file)setMediaEditorOpen(true)}}/><span className="composer-hint">Like, share and more 🤍</span><button className="btn btn-primary" disabled={posting||(!composer.trim()&&!postMediaFile)||(!!postMediaFile&&!mediaReady)} onClick={createPost}>{posting?'Publishing…':<><Icon name="send"/> Post</>}</button></div>
         </section>
 
-        {session?.user&&<RecommendationsPanel data={recommendations} loading={recommendationsLoading} onRefresh={loadRecommendations} onFollow={async person=>{await followPerson({...person,followed:false});await loadRecommendations();}} onOpenProfile={openProfile} onOpenPost={openRecommendedPost} onJoin={joinCommunity}/>}\n\n        <div className="feed-title"><h2>Latest posts</h2><span>See what's new</span></div>
+        {session?.user&&<RecommendationsPanel data={recommendations} loading={recommendationsLoading} onRefresh={loadRecommendations} onFollow={async person=>{await followPerson({...person,followed:false});await loadRecommendations();}} onOpenProfile={openProfile} onOpenPost={openRecommendedPost} onJoin={joinCommunity}/>}
+
+        <div className="feed-title"><h2>Latest posts</h2><span>See what's new</span></div>
         {loading ? <div className="loading-card"><span className="spinner"/> Loading posts…</div> : postList.length===0 ? <div className="empty-state"><strong>No posts yet</strong><p>Be the first to post in the Wisal community.</p></div> : postList.map(post=>{
           const author=post.profiles?.display_name||post.profiles?.username||'Wisal member';
           const isLiked=liked[post.id] ?? post.likes?.some(l=>l.user_id===session?.user?.id);
