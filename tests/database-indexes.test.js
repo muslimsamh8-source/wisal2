@@ -59,6 +59,7 @@ test('story migration stops if legacy media URLs cannot be converted', () => {
   assert.match(storyAndAiMigration, /if not exists \(select 1 from storage\.buckets where id = 'stories'\)/i);
   assert.match(storyAndAiMigration, /where media_url ~\* '\^https\?:\/\/'/i);
   assert.match(storyAndAiMigration, /refusing to change story records/i);
+  assert.match(storyAndAiMigration, /left join storage\.objects o[\s\S]*?o\.name = s\.media_url[\s\S]*?where o\.id is null[\s\S]*?refusing to make the bucket private/i);
 });
 
 test('Wisal AI validates bounded requests before charging quota and restricts browser origins', () => {
