@@ -51,7 +51,7 @@ const wisalApp = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8'
 
 test('story signed URLs never outlive the story itself', () => {
   assert.match(wisalApp, /remainingSeconds=Math\.floor\(\(new Date\(story\.expires_at\)\.getTime\(\)-Date\.now\(\)\)\/1000\)/);
-  assert.match(wisalApp, /createSignedUrl\(story\.media_url,expiresIn\)/);
+  assert.match(wisalApp, /createSignedUrl\(objectPath,expiresIn\)/);
   assert.match(wisalApp, /signedStories\.filter\(Boolean\)/);
 });
 
