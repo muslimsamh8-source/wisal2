@@ -56,6 +56,7 @@ test('story signed URLs never outlive the story itself', () => {
 });
 
 test('story migration stops if legacy media URLs cannot be converted', () => {
+  assert.match(storyAndAiMigration, /do \\\$\\$[\\s\\S]*?left join storage\\.objects/i);
   assert.match(storyAndAiMigration, /if not exists \(select 1 from storage\.buckets where id = 'stories'\)/i);
   assert.match(storyAndAiMigration, /where media_url ~\* '\^https\?:\/\/'/i);
   assert.match(storyAndAiMigration, /refusing to change story records/i);
