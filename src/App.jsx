@@ -188,7 +188,7 @@ export default function App() {
 
   useEffect(() => { loadPosts(); },[session]);
   useEffect(()=>{if(profile)setProfileDraft({username:profile.username||'',display_name:profile.display_name||'',bio:profile.bio||''})},[profile]);
-  useEffect(()=>{if(activeNav==='search')loadPeople();if(!session?.user)return;if(activeNav==='heart')loadNotifications();if(activeNav==='send'){loadConversations();loadPeople()}},[activeNav,session]);
+  useEffect(()=>{if(activeNav==='search'||activeNav==='home')loadPeople();if(!session?.user)return;if(activeNav==='heart')loadNotifications();if(activeNav==='send'){loadConversations();loadPeople()}},[activeNav,session]);
   useEffect(()=>{if(session?.user?.id)loadFollowStats();else setFollowStats({followers:0,following:0})},[session?.user?.id]);
   async function loadFollowStats(){if(!session?.user?.id)return;const uid=session.user.id;const [followers,following]=await Promise.all([supabase.from('follows').select('*',{count:'exact',head:true}).eq('following_id',uid),supabase.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',uid)]);if(followers.error||following.error){setMessage('تعذّر تحميل أعداد المتابعة.');return}setFollowStats({followers:followers.count||0,following:following.count||0})}
   async function loadPeople(){const uid=session?.user?.id;let q=supabase.from('profiles').select('id,username,display_name,avatar_url').order('created_at',{ascending:false}).limit(60);if(uid)q=q.neq('id',uid);const {data,error}=await q;if(error){setMessage(error.message);return}const {data:f}=uid?await supabase.from('follows').select('following_id').eq('follower_id',uid):{data:[]};const ids=new Set((f||[]).map(x=>x.following_id));setPeople((data||[]).map(p=>({...p,followed:ids.has(p.id)})))}
