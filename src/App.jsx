@@ -202,8 +202,17 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
    if(!navigator.mediaDevices?.getUserMedia)throw new Error('Your browser does not support calls. Open Wisal using a modern browser over HTTPS.');
    return navigator.mediaDevices.getUserMedia({audio:true,video:mode==='video'?{facingMode:'user'}:false});
  }
- function makePeer(stream,targetId){
-   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+ async function makePeer(stream,targetId){
+   let iceServers=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+   try{
+     const {data,error}=await supabase.functions.invoke('turn-credentials');
+     if(error)throw error;
+     if(Array.isArray(data?.iceServers)&&data.iceServers.length)iceServers=[...iceServers,...data.iceServers];
+   }catch(error){
+     console.warn('TURN relay credentials are unavailable; using STUN only.',error?.message||error);
+     setCallStatus('Trying a direct connection; relay server is not configured.');
+   }
+   const pc=new RTCPeerConnection({iceServers});
    pcRef.current=pc;stream.getTracks().forEach(track=>pc.addTrack(track,stream));
    pc.ontrack=event=>{if(event.streams?.[0])setRemoteStream(event.streams[0]);};
    pc.onicecandidate=event=>{if(event.candidate)sendCallSignal(targetId,{type:'ice',candidate:event.candidate}).catch(err=>setCallStatus(err.message));};
@@ -212,12 +221,12 @@ function MessagesView({people,conversations,selected,items,draft,setDraft,onSele
  }
  async function startCall(mode){
    if(!selected||!me)return;
-   try{callPeerRef.current=selected.id;callModeRef.current=mode;setCallMode(mode);setCallStatus('Calling…');const stream=await getMedia(mode);setLocalStream(stream);const pc=makePeer(stream,selected.id);const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendCallSignal(selected.id,{type:'offer',offer:pc.localDescription,mode,from:me,fromName:callerName||'Wisal member'});}
+   try{callPeerRef.current=selected.id;callModeRef.current=mode;setCallMode(mode);setCallStatus('Calling…');const stream=await getMedia(mode);setLocalStream(stream);const pc=await makePeer(stream,selected.id);const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendCallSignal(selected.id,{type:'offer',offer:pc.localDescription,mode,from:me,fromName:callerName||'Wisal member'});}
    catch(error){setCallStatus(error.message||'Could not start call.');closeCall();}
  }
  async function acceptCall(){
    if(!incomingCall)return;
-   try{const call=incomingCall;callPeerRef.current=call.from;incomingCallRef.current=null;callModeRef.current=call.mode;setCallMode(call.mode);setCallStatus('Connecting…');const stream=await getMedia(call.mode);setLocalStream(stream);const pc=makePeer(stream,call.from);await pc.setRemoteDescription(new RTCSessionDescription(call.offer));for(const candidate of pendingIceRef.current.splice(0))await pc.addIceCandidate(new RTCIceCandidate(candidate));const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendCallSignal(call.from,{type:'answer',answer:pc.localDescription});setIncomingCall(null);onCallAccepted?.(call);}
+   try{const call=incomingCall;callPeerRef.current=call.from;incomingCallRef.current=null;callModeRef.current=call.mode;setCallMode(call.mode);setCallStatus('Connecting…');const stream=await getMedia(call.mode);setLocalStream(stream);const pc=await makePeer(stream,call.from);await pc.setRemoteDescription(new RTCSessionDescription(call.offer));for(const candidate of pendingIceRef.current.splice(0))await pc.addIceCandidate(new RTCIceCandidate(candidate));const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendCallSignal(call.from,{type:'answer',answer:pc.localDescription});setIncomingCall(null);onCallAccepted?.(call);}
    catch(error){setCallStatus(error.message||'Could not accept call.');closeCall();}
  }
  async function toggleMute(){if(!localStream)return;const next=!muted;localStream.getAudioTracks().forEach(track=>track.enabled=!next);setMuted(next);}
@@ -403,12 +412,39 @@ export default function App() {
   async function loadPeople(term=''){const uid=session?.user?.id;let q=supabase.from('profiles').select('id,username,display_name,avatar_url').order('created_at',{ascending:false}).limit(50);if(uid)q=q.neq('id',uid);const value=term.trim();if(value)q=q.or('username.ilike.%'+value+'%,display_name.ilike.%'+value+'%');const {data,error}=await q;if(error){setMessage('Search failed: '+error.message);return}const {data:f}=uid?await supabase.from('follows').select('following_id').eq('follower_id',uid):{data:[]};const ids=new Set((f||[]).map(x=>x.following_id));setPeople((data||[]).map(p=>({...p,followed:ids.has(p.id)})))}
   async function loadSavedPosts(){if(!session?.user?.id)return;const {data:rows,error}=await supabase.from('saved_posts').select('post_id').eq('user_id',session.user.id).order('created_at',{ascending:false});if(error){setMessage('Could not load saved posts: '+error.message);return}const ids=(rows||[]).map(x=>x.post_id);setSavedPostIds(ids);if(!ids.length){setSavedPosts([]);return}const {data,error:postsError}=await supabase.from('posts').select('id,user_id,content,media_url,media_type,created_at,profiles!posts_user_id_fkey(username,display_name,avatar_url),likes(user_id),comments(id,content,created_at,profiles!comments_user_id_fkey(username))').in('id',ids);if(postsError){setMessage(postsError.message);return}setSavedPosts((data||[]).sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)))}
   async function toggleSavePost(post){if(!session?.user){setAuthMode('login');setAuthOpen(true);return}const saved=savedPostIds.includes(post.id);const result=saved?await supabase.from('saved_posts').delete().eq('user_id',session.user.id).eq('post_id',post.id):await supabase.from('saved_posts').insert({user_id:session.user.id,post_id:post.id});if(result.error){setMessage('Could not '+(saved?'unsave: ':'save post: ')+result.error.message);return}setSavedPostIds(ids=>saved?ids.filter(id=>id!==post.id):[post.id,...ids]);if(activeNav==='saved')await loadSavedPosts();setMessage(saved?'Post removed from saved.':'Post saved.')}
-  async function loadStories(){const {data,error}=await supabase.from('stories').select('id,user_id,media_url,media_type,caption,created_at,expires_at,profiles!stories_user_id_fkey(username,display_name,avatar_url)').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(100);if(error){setMessage('Could not load stories: '+error.message);return}setStories(data||[])}
-  async function publishStory(e){e.preventDefault();if(!session?.user){setAuthMode('login');setAuthOpen(true);return}if(!storyFile){setMessage('Choose a photo or video for your story.');return}if(!['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime'].includes(storyFile.type)){setMessage('Unsupported file format.');return}if(storyFile.size>50*1024*1024){setMessage('Story exceeds the 50 MB limit.');return}setStoryBusy(true);const path=session.user.id+'/'+Date.now()+'-'+storyFile.name.replace(/[^a-zA-Z0-9._-]/g,'_');try{const {error:upErr}=await supabase.storage.from('stories').upload(path,storyFile,{contentType:storyFile.type});if(upErr)throw upErr;const {data:{publicUrl}}=supabase.storage.from('stories').getPublicUrl(path);const media_type=storyFile.type.startsWith('video/')?'video':'image';const {error:dbErr}=await supabase.from('stories').insert({user_id:session.user.id,media_url:publicUrl,media_type,caption:storyCaption.trim()});if(dbErr){await supabase.storage.from('stories').remove([path]);throw dbErr}setStoryFile(null);setStoryCaption('');const input=document.getElementById('wisal-story-file');if(input)input.value='';await loadStories();setMessage('Your story is live for 24 hours.')}catch(err){setMessage('Could not publish story: '+(err.message||'Unknown error'))}finally{setStoryBusy(false)}}
+  async function loadStories(){try{const {data,error}=await supabase.from('stories').select('id,user_id,media_url,media_type,caption,created_at,expires_at,profiles!stories_user_id_fkey(username,display_name,avatar_url)').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(100);if(error)throw error;const signedStories=await Promise.all((data||[]).map(async story=>{const remainingSeconds=Math.floor((new Date(story.expires_at).getTime()-Date.now())/1000);if(!Number.isFinite(remainingSeconds)||remainingSeconds<=0)return null;const expiresIn=Math.min(24*60*60,remainingSeconds);const publicMarker='/storage/v1/object/public/stories/';const markerIndex=story.media_url.indexOf(publicMarker);const objectPath=markerIndex>=0?decodeURIComponent(story.media_url.slice(markerIndex+publicMarker.length).split('?')[0]):story.media_url;if(story.media_url.startsWith('http')&&markerIndex<0)return null;const {data:signed,error:signedError}=await supabase.storage.from('stories').createSignedUrl(objectPath,expiresIn);if(signedError){console.warn('Could not sign story media:',story.id,signedError.message);return null}return {...story,media_url:signed.signedUrl}}));setStories(signedStories.filter(Boolean))}catch(error){setMessage('Could not load stories: '+(error.message||'Unknown error'))}}
+  async function publishStory(e){e.preventDefault();if(!session?.user){setAuthMode('login');setAuthOpen(true);return}if(!storyFile){setMessage('Choose a photo or video for your story.');return}if(!['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime'].includes(storyFile.type)){setMessage('Unsupported file format.');return}if(storyFile.size>50*1024*1024){setMessage('Story exceeds the 50 MB limit.');return}setStoryBusy(true);const path=session.user.id+'/'+Date.now()+'-'+storyFile.name.replace(/[^a-zA-Z0-9._-]/g,'_');try{const {error:upErr}=await supabase.storage.from('stories').upload(path,storyFile,{contentType:storyFile.type});if(upErr)throw upErr;const media_type=storyFile.type.startsWith('video/')?'video':'image';const {error:dbErr}=await supabase.from('stories').insert({user_id:session.user.id,media_url:path,media_type,caption:storyCaption.trim()});if(dbErr){await supabase.storage.from('stories').remove([path]);throw dbErr}setStoryFile(null);setStoryCaption('');const input=document.getElementById('wisal-story-file');if(input)input.value='';await loadStories();setMessage('Your story is live for 24 hours.')}catch(err){setMessage('Could not publish story: '+(err.message||'Unknown error'))}finally{setStoryBusy(false)}}
   async function sharePost(post){const url=window.location.origin+window.location.pathname+'#post-'+post.id;try{if(navigator.share)await navigator.share({title:'Post from Wisal',text:post.content||'View this post on Wisal',url});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);setMessage('Post link copied.')}else setMessage('Sharing is not supported in this browser.')}catch(err){if(err.name!=='AbortError')setMessage('Could not share post.')}}
   async function loadNotifications(){const {data,error}=await supabase.from('notifications').select('id,type,created_at,read_at,actor:profiles!notifications_actor_id_fkey(username,display_name)').order('created_at',{ascending:false}).limit(50);if(error)setMessage(error.message);else{setNotifications(data||[]);setUnreadNotificationCount((data||[]).filter(n=>!n.read_at).length)}}
   async function markNotificationsRead(){if(!session?.user?.id)return;const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',session.user.id).is('read_at',null);if(error){setMessage('Could not mark notifications as read: '+error.message);return}await loadNotifications()}
-  async function loadConversations(){const {data,error}=await supabase.from('conversations').select('id,user_one,user_two').or('user_one.eq.'+session.user.id+',user_two.eq.'+session.user.id);if(error){setMessage(error.message);return}const rows=data||[],ids=rows.map(x=>x.user_one===session.user.id?x.user_two:x.user_one),conversationIds=rows.map(x=>x.id);const [{data:ps},{data:messages}]=await Promise.all([ids.length?supabase.from('profiles').select('id,username,display_name,avatar_url').in('id',ids):Promise.resolve({data:[]}),conversationIds.length?supabase.from('messages').select('id,conversation_id,content,created_at,sender_id').in('conversation_id',conversationIds).order('created_at',{ascending:false}).limit(200):Promise.resolve({data:[]})]);const latest=new Map();(messages||[]).forEach(m=>{if(!latest.has(m.conversation_id))latest.set(m.conversation_id,m)});setConversations(rows.map(x=>{const last=latest.get(x.id);return {...x,contact:(ps||[]).find(p=>p.id===(x.user_one===session.user.id?x.user_two:x.user_one)),lastMessage:last?.content||'',lastMessageAt:last?.created_at||x.created_at}}).sort((a,b)=>new Date(b.lastMessageAt)-new Date(a.lastMessageAt)))}
+  async function loadConversations(){
+    const {data,error}=await supabase.from('conversations').select('id,user_one,user_two,created_at').or('user_one.eq.'+session.user.id+',user_two.eq.'+session.user.id);
+    if(error){setMessage(error.message);return}
+    const rows=data||[];
+    if(!rows.length){setConversations([]);return}
+    const ids=rows.map(x=>x.user_one===session.user.id?x.user_two:x.user_one);
+    const [profilesResult,latestResults]=await Promise.all([
+      supabase.from('profiles').select('id,username,display_name,avatar_url').in('id',ids),
+      Promise.all(rows.map(async conversation=>{
+        const result=await supabase.from('messages')
+          .select('id,conversation_id,content,created_at,sender_id')
+          .eq('conversation_id',conversation.id)
+          .order('created_at',{ascending:false})
+          .limit(1);
+        return {conversationId:conversation.id,data:result.data?.[0]||null,error:result.error};
+      }))
+    ]);
+    if(profilesResult.error){setMessage('Could not load conversation profiles: '+profilesResult.error.message);return}
+    const failed=latestResults.find(item=>item.error);
+    if(failed)setMessage('Some conversation previews could not be refreshed.');
+    const latest=new Map(latestResults.map(item=>[item.conversationId,item.data]));
+    const profiles=profilesResult.data||[];
+    setConversations(rows.map(conversation=>{
+      const last=latest.get(conversation.id);
+      const contactId=conversation.user_one===session.user.id?conversation.user_two:conversation.user_one;
+      return {...conversation,contact:profiles.find(profile=>profile.id===contactId),lastMessage:last?.content||'',lastMessageAt:last?.created_at||conversation.created_at};
+    }).sort((a,b)=>new Date(b.lastMessageAt)-new Date(a.lastMessageAt)));
+  }
   async function openChat(p){
     if(!p){openChatRequestRef.current++;setSelectedChat(null);setChatMessages([]);return;}
     if(!session?.user){setAuthMode('login');setAuthOpen(true);return;}
