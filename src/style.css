@@ -658,3 +658,53 @@ img,video{max-width:100%}
   .post-actions{gap:3px}
   .action{font-size:9px;gap:3px}
 }
+
+
+/* Mobile compact rhythm: remove oversized empty areas visible in the feed */
+@media(max-width:700px){
+  .feed-column{gap:10px!important}
+  .stories-card{
+    padding:11px 13px 9px!important;
+    margin:0!important;
+    min-height:0!important;
+  }
+  .stories-card>.section-heading{min-height:22px}
+  .stories-list{
+    gap:13px!important;
+    padding:8px 1px 0!important;
+    min-height:0!important;
+    align-items:start;
+  }
+  .story{min-width:52px!important;gap:4px!important}
+  .story-ring{width:48px!important;height:48px!important}
+  .story small{font-size:10px;line-height:1.2}
+  .composer-card{
+    padding:11px 13px 12px!important;
+    margin:0!important;
+  }
+  .composer-top{gap:9px;align-items:center}
+  .composer-top textarea{
+    min-height:42px!important;
+    height:42px;
+    padding:5px 0!important;
+    line-height:1.45;
+    resize:none;
+  }
+  .composer-bottom{
+    margin-top:7px!important;
+    padding-top:9px!important;
+    gap:8px;
+  }
+  .composer-hint{display:none}
+  .composer-attach{padding:7px 10px!important}
+  .composer-bottom>.btn{padding:8px 15px;min-height:36px}
+  .feed-column>.feed-title{margin:1px 3px 0!important}
+  .post-card{
+    padding:12px 13px!important;
+    margin:0!important;
+  }
+  .post-content{margin:10px 0!important;line-height:1.65!important}
+  .post-stats{padding:6px 1px!important}
+  .post-actions{padding-top:8px!important;gap:clamp(8px,2.8vw,15px)!important;flex-wrap:wrap}
+  .action{min-height:30px;padding:4px 2px!important}
+}
