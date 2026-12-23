@@ -95,3 +95,13 @@ test('expired story cleanup is service-role-only and deletes media before record
   assert.ok(cleanupFunction.indexOf('admin.storage.from("stories").remove(paths)') < cleanupFunction.indexOf('admin.from("stories").delete()'));
   assert.match(cleanupFunction, /\.limit\(100\)/);
 });
+
+const chatIndexMigration = readFileSync(
+  new URL('../supabase/migrations/20261223230000_add_conversation_latest_message_index.sql', import.meta.url),
+  'utf8'
+);
+
+test('latest-message lookup has a conversation and descending timestamp index', () => {
+  assert.match(chatIndexMigration, /create index if not exists messages_conversation_created_at_idx/i);
+  assert.match(chatIndexMigration, /on public\.messages \(conversation_id, created_at desc\)/i);
+});
