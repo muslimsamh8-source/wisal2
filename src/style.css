@@ -108,3 +108,15 @@
 
 .top-search button{border:0;background:#eeeaff;color:var(--purple);border-radius:8px;padding:6px 10px;font:inherit;font-size:10px;font-weight:700;white-space:nowrap}
 .top-search button:focus-visible,.top-search input:focus-visible{outline:2px solid #9a83ff;outline-offset:2px}
+
+/* Functional stories and saved-posts UI */
+.story-upload-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line,#eee)}
+.story-upload-form input[type=file]{max-width:100%;font-size:12px}
+.story-upload-form input:not([type=file]){flex:1;min-width:120px;padding:10px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--surface,#fff);color:inherit}
+.action.save.saved{color:var(--accent,#7354c8)}
+.action.save.saved svg{fill:currentColor}
+.story-viewer{position:relative;width:min(440px,92vw);max-height:88vh;overflow:auto;background:var(--surface,#171421);color:var(--text,#fff);border-radius:20px;padding:14px}
+.story-viewer>img,.story-viewer>video{display:block;width:100%;max-height:68vh;object-fit:contain;border-radius:12px;background:#08070b}
+.story-viewer-head{display:flex;align-items:center;gap:10px;padding:8px 36px 14px 4px}
+.story-viewer-head small{margin-inline-start:auto;opacity:.7}
+.story-viewer>p{padding:8px 4px;margin:0}
