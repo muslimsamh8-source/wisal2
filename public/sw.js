@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wisal-shell-v6';
+const CACHE_NAME = 'wisal-shell-v7';
 const BASE_URL = self.registration.scope;
 
 self.addEventListener('install', (event) => {
