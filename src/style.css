@@ -1042,3 +1042,65 @@ button:focus-visible,a:focus-visible{outline:2px solid #42a2a9;outline-offset:2p
  .mobile-nav{background:rgba(255,255,255,.98);backdrop-filter:blur(14px)}
  .mobile-nav button.active{color:#087f8c;background:#e8f3f3}
 }
+
+
+/* Wisal social blend: Instagram visual media + X-style conversation feed */
+:root{
+  --social-ink:#101318;
+  --social-muted:#68717d;
+  --social-line:#e7e9ed;
+  --social-surface:#fff;
+  --social-bg:#f7f8fa;
+  --social-accent:#159a91;
+  --social-hot:#e94f83;
+}
+body{background:var(--social-bg);color:var(--social-ink)}
+.topbar{background:rgba(255,255,255,.94);border-bottom:1px solid var(--social-line);box-shadow:0 2px 14px rgba(16,19,24,.035);backdrop-filter:blur(16px)}
+.brand{color:#101318;font-weight:850;letter-spacing:-.8px}
+.brand-mark{background:linear-gradient(145deg,#159a91,#2875c7);border-radius:13px;box-shadow:0 5px 14px rgba(21,154,145,.2)}
+.top-search{background:#f1f3f5;border:1px solid transparent;border-radius:999px}
+.layout{gap:22px}
+.nav-item{border-radius:999px;color:#626c78}
+.nav-item.active,.nav-item:hover{background:#eaf5f4;color:#087f8c}
+.stories-card{background:#fff;border:1px solid var(--social-line);border-radius:18px;box-shadow:0 3px 16px rgba(16,19,24,.025)}
+.story-ring{background:conic-gradient(#f9ce34,#ee2a7b,#6228d7,#f9ce34);padding:3px}
+.story-ring span{border:2px solid #fff}
+.story-ring.own{background:#e6e9ed;padding:2px}
+.composer-card{border:1px solid var(--social-line);border-radius:18px;background:#fff;box-shadow:0 3px 16px rgba(16,19,24,.025)}
+.post-card{border:1px solid var(--social-line);border-radius:18px;background:#fff;box-shadow:0 3px 16px rgba(16,19,24,.025);overflow:hidden}
+.post-card .post-header{padding:15px 17px 9px}
+.post-card .post-content{color:#20252d;line-height:1.7}
+.post-card img,.post-card video{max-width:100%}
+.post-actions{border-top:1px solid #f0f1f3;padding-top:10px}
+.post-actions .action{transition:color .15s,transform .15s}
+.post-actions .action:hover{color:#159a91;transform:translateY(-1px)}
+.action.liked{color:#ed4b79}
+.btn-primary{background:#101318;color:#fff;border-radius:999px;box-shadow:none}
+.btn-primary:hover{background:#2a3039}
+.btn-outline{border-radius:999px}
+.section-heading h2,.feed-title{color:#101318}
+.page-panel,.recommendations-panel,.profile-summary,.suggestions,.wisal-ai-page{background:#fff;border:1px solid var(--social-line);border-radius:18px;box-shadow:0 3px 16px rgba(16,19,24,.025)}
+.recommendations-heading h2{font-weight:850;letter-spacing:-.5px}
+.recommendations-tabs button.active{color:#101318;border-color:#159a91}
+.recommendation-post,.recommendation-person,.recommendation-community{border-radius:15px}
+.recommendation-post-footer button,.recommendation-follow,.recommendation-join{background:#e8f5f3;color:#087f8c;border-radius:999px}
+.avatar{background:#e9f2f2;color:#087f8c}
+.avatar.ring{outline:2px solid #159a91}
+.profile-cover{background:linear-gradient(120deg,#101318 0%,#174b57 54%,#159a91 100%)}
+.profile-settings-card{background:#fafbfc;border:1px solid var(--social-line);box-shadow:none}
+.mobile-nav{background:rgba(255,255,255,.96);border-top:1px solid var(--social-line);backdrop-filter:blur(18px);box-shadow:0 -4px 20px rgba(16,19,24,.05)}
+.mobile-nav button{color:#737d89}
+.mobile-nav button.active{color:#101318;background:#edf5f4}
+.mobile-nav button.active svg{color:#159a91}
+.welcome-orb{background:#e8f5f3;color:#087f8c}
+.sidebar-note{background:#f1f7f7;border:1px solid #e1eeee}
+.toast{background:#101318}
+input:focus,textarea:focus{outline-color:#159a91}
+button:focus-visible,a:focus-visible{outline:2px solid #159a91;outline-offset:3px}
+@media(max-width:700px){
+ body{background:#f7f8fa}
+ .layout{margin:10px auto;padding:0 10px;gap:12px}
+ .stories-card,.composer-card,.post-card,.recommendations-panel,.page-panel{border-radius:16px}
+ .post-card .post-header{padding:13px 13px 8px}
+ .mobile-nav{background:rgba(255,255,255,.97)}
+}
