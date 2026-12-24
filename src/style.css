@@ -944,3 +944,101 @@ img,video{max-width:100%}
 .recommendations-loading{display:flex;justify-content:center;align-items:center;gap:9px}
 .recommendations-footnote{border-top:1px solid #eee8f5;margin-top:13px;padding-top:10px;color:#a39aaa;font-size:10px}
 @media(max-width:700px){.recommendations-panel{padding:15px;margin-bottom:17px;border-radius:16px}.recommendations-heading h2{font-size:19px}.recommendations-heading p{max-width:230px;line-height:1.45}.recommendations-tabs button{padding:9px 10px;font-size:12px}.recommendation-post,.recommendation-person,.recommendation-community{padding:10px}.recommendation-community-copy p{font-size:10px}}
+
+
+/* Wisal visual redesign — calm ivory, deep navy and teal */
+:root{
+  font-family:Inter,"IBM Plex Sans Arabic",system-ui,sans-serif;
+  color:#172b3a;background:#f4f7f8;
+  --purple:#087f8c;--purple-dark:#066a75;
+  --ink:#172b3a;--muted:#71818b;--line:#e3eaed;--card:#ffffff;
+}
+body{background:#f4f7f8;color:#172b3a}
+.topbar{background:rgba(255,255,255,.96);border-bottom:1px solid #e3eaed;box-shadow:0 3px 18px rgba(20,48,61,.035)}
+.brand{color:#172b3a;letter-spacing:-.6px}
+.brand-mark{background:#087f8c;box-shadow:0 5px 13px rgba(8,127,140,.18);border-radius:12px}
+.top-search{background:#f3f6f7;border-color:#e7edef;border-radius:12px}
+.layout{gap:26px}
+.nav-item{color:#657781;border-radius:12px;transition:background .18s,color .18s}
+.nav-item.active,.nav-item:hover{background:#e5f3f3;color:#087f8c}
+.sidebar-note{background:#edf6f6;border:1px solid #dcebec;border-radius:16px}
+.note-spark,.eyebrow{color:#087f8c}
+.welcome-row h1{color:#172b3a}
+.welcome-row h1 span{color:#087f8c}
+.welcome-orb{background:#e4f1f2;color:#087f8c;border-radius:18px;transform:none}
+.stories-card,.composer-card,.post-card,.profile-summary,.suggestions,.page-panel,.recommendations-panel,.reel-card,.wisal-ai-page{
+ background:#fff;border:1px solid #e3eaed;border-radius:16px;box-shadow:0 4px 18px rgba(20,48,61,.035)
+}
+.story-ring{background:#0b8792}
+.story-ring span{background:#fff;color:#087f8c}
+.story-ring.own{background:#dcebed}
+.story-ring.own span{color:#087f8c}
+.avatar{background:#e3f0f1;color:#087f8c}
+.avatar.ring{outline-color:#087f8c}
+.btn-primary{background:#087f8c;color:#fff;box-shadow:0 4px 12px rgba(8,127,140,.16)}
+.btn-primary:hover{background:#066a75}
+.btn-outline{border-color:#c9dfe1;color:#087f8c}
+.section-heading button,.feed-title span,.comment-input button{color:#087f8c}
+.post-actions .action{color:#62747e}
+.action.liked{color:#e45b72}
+.comments-area b{color:#087f8c}
+.comment-input input:focus{outline-color:#7bbdc2}
+.spinner{border-color:#d9e9ea;border-top-color:#087f8c}
+.summary-cover{background:linear-gradient(120deg,#dceced,#edf5f5 55%,#c5e0e2)}
+.profile-settings-card{background:#f8fbfb;border-color:#e1ebed;box-shadow:none}
+.profile-settings-shield{background:#e4f1f2;color:#087f8c}
+.profile-setting-status{background:#eaf4f4;color:#087f8c}
+.profile-settings-message{background:#eaf4f4;color:#087f8c}
+.profile-cover{background:linear-gradient(120deg,#153b4b 0%,#087f8c 58%,#76b7b9 100%)}
+.profile-cover:after{opacity:.3}
+.profile-cover-orbit{border-color:rgba(255,255,255,.22)}
+.profile-header-pro .profile-stats{border-color:#e3eaed}
+.recommendations-panel{background:#fff;border-color:#e3eaed}
+.recommendations-heading .eyebrow{color:#087f8c}
+.recommendations-heading h2{color:#172b3a}
+.recommendations-heading h2 span{color:#087f8c}
+.recommendations-refresh{border-color:#d7e6e8;color:#087f8c;background:#f8fbfb}
+.recommendations-tabs{border-color:#e6edef}
+.recommendations-tabs button.active{color:#087f8c;border-color:#087f8c}
+.recommendations-tabs button span{background:#e8f3f3;color:#087f8c}
+.recommendation-post,.recommendation-person,.recommendation-community{border-color:#e7edef;border-radius:12px}
+.recommendation-post-author b,.recommendation-person-main b,.recommendation-community-copy>b{color:#203744}
+.recommendation-post-footer small,.recommendation-reason{color:#718b91!important}
+.recommendation-post-footer button,.recommendation-follow,.recommendation-join{background:#e7f3f3;color:#087f8c}
+.community-mark{background:#e7f3f3;color:#087f8c}
+.recommendations-footnote{border-color:#e6edef}
+.page-search,.page-panel input,.page-panel textarea{border-color:#dce6e9;border-radius:11px}
+.page-panel button:not(.btn){color:#087f8c}
+.wisal-ai-page{background:#fff}
+.wisal-ai-header{background:#f0f7f7;border-color:#e3eaed}
+.wisal-ai-mark{background:#087f8c;box-shadow:none;border-radius:14px}
+.wisal-ai-chat{background:#fbfdfd}
+.wisal-ai-avatar{background:#e4f1f2;color:#087f8c}
+.wisal-ai-message>div{background:#f3f7f8;border-color:#e8eef0}
+.wisal-ai-message.mine>div{background:#e5f2f3;border-color:#d4e8e9}
+.wisal-ai-composer textarea{background:#f7fafb;border-color:#e1e9eb}
+.wisal-ai-composer textarea:focus{border-color:#83bdc1;box-shadow:0 0 0 3px rgba(8,127,140,.08)}
+.wisal-ai-composer button{background:#087f8c;box-shadow:none;border-radius:12px}
+.creator-step-head>span,.story-creator header>div>span{color:#087f8c}
+.creator-picker{border-color:#b9d6d8;background:#f2f8f8}
+.creator-picker>span{color:#087f8c;box-shadow:none}
+.creator-caption-label textarea,.story-creator-tools textarea{border-color:#dce7e9;background:#f8fbfb}
+.creator-caption-label textarea:focus,.story-creator-tools textarea:focus{outline-color:#83bdc1}
+.media-editor>header .eyebrow{color:#087f8c}
+.media-trim-times b{color:#087f8c}
+.media-trim-times input[type=range]{accent-color:#087f8c}
+.mobile-nav{background:rgba(255,255,255,.97);border-top:1px solid #e3eaed;box-shadow:0 -5px 20px rgba(20,48,61,.045)}
+.mobile-nav button{color:#71818b}
+.mobile-nav button.active{color:#087f8c;background:#e8f3f3}
+.toast{background:#173746}
+.modal-backdrop{background:rgba(14,34,44,.58)}
+input:focus,textarea:focus{outline-color:#83bdc1}
+button:focus-visible,a:focus-visible{outline:2px solid #42a2a9;outline-offset:2px}
+@media(max-width:700px){
+ body{background:#f4f7f8}
+ .topbar{height:62px;padding:0 14px}
+ .layout{margin:14px auto;padding:0 12px;gap:14px}
+ .stories-card,.composer-card,.post-card,.recommendations-panel,.page-panel{border-radius:14px}
+ .mobile-nav{background:rgba(255,255,255,.98);backdrop-filter:blur(14px)}
+ .mobile-nav button.active{color:#087f8c;background:#e8f3f3}
+}
