@@ -91,7 +91,7 @@ Deno.serve(async (req: Request) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "Qwen/Qwen2.5-7B-Instruct",
+        model: "Qwen/Qwen3-14B",
         messages: [
           {
             role: "system",
@@ -108,6 +108,8 @@ Deno.serve(async (req: Request) => {
 
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
+      // Log upstream diagnostics without exposing the HF token.
+      console.error("Hugging Face upstream response:", response.status, JSON.stringify(result).slice(0, 1200));
       const message = typeof result?.error === "string" ? result.error : "تعذر على Hugging Face معالجة الطلب حالياً.";
       return json(req, { error: message }, response.status === 429 ? 429 : 502);
     }
