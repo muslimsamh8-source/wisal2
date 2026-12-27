@@ -32,6 +32,15 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const [trimStart,setTrimStart] = useState(0);
   const [trimEnd,setTrimEnd] = useState(0);
   const [showUpload,setShowUpload] = useState(false);
+  const [editorTool,setEditorTool] = useState('trim');
+  const [overlayText,setOverlayText] = useState('');
+  const [selectedFilter,setSelectedFilter] = useState('none');
+  const [playbackSpeed,setPlaybackSpeed] = useState(1);
+  const [cropMode,setCropMode] = useState('cover');
+  const [videoVolume,setVideoVolume] = useState(1);
+  const creatorVideoRef = useRef(null);
+  const editorFilters = {none:'none',vivid:'saturate(1.35) contrast(1.08)',warm:'sepia(.22) saturate(1.18)',mono:'grayscale(1)',cinema:'contrast(1.18) saturate(.82) brightness(.94)'};
+
   const [commentText,setCommentText] = useState({});
   const [openComments,setOpenComments] = useState(null);
   const [busyLike,setBusyLike] = useState({});
@@ -91,7 +100,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
 
 
   async function prepareReelVideo(file) {
-    if(!videoDuration || (trimStart<=0 && trimEnd>=videoDuration-0.1)) return file;
+    if(!videoDuration || (trimStart<=0 && trimEnd>=videoDuration-0.1 && playbackSpeed===1)) return file;
     if(trimEnd<=trimStart) throw new Error('Choose a valid Reel trim range.');
     const video=document.createElement('video');
     const source=URL.createObjectURL(file);
@@ -107,6 +116,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
       await metadataReady;
       const capture=video.captureStream||video.mozCaptureStream;
       if(!capture||!window.MediaRecorder) throw new Error('Video trimming is not supported in this browser. Try Chrome on Android.');
+      video.playbackRate=playbackSpeed;
       await playback;
       video.currentTime=trimStart;
       await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Could not seek in this video.'))});
@@ -195,9 +205,50 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
 
   return <section className="reels-page">
     <div className="reels-heading"><span className="reels-tab active">For You</span><span className="reels-live-mark">WISAL</span></div>
-    {session?.user&&<div className="reel-create-wrap"><button type="button" className="btn btn-primary" onClick={()=>setShowUpload(v=>!v)}>{showUpload?'Close creator':'＋ Create Reel'}</button>{showUpload&&<form className="reel-upload-card reel-creator" onSubmit={publishReel}>
-      <div className="creator-step-head"><span>01 / CREATE REEL</span><b>Choose your video</b><small>Pick a clip, preview it, add a caption, then share.</small></div>
-      {!videoFile?<label className="creator-picker" htmlFor="wisal-reel-file"><span>＋</span><b>Select video from gallery</b><small>MP4, WebM or MOV · up to 200 MB</small></label>:<><div className="creator-video-preview"><video src={videoPreviewUrl} controls playsInline preload="metadata" onLoadedMetadata={e=>{const duration=e.currentTarget.duration||0;setVideoDuration(duration);setTrimStart(0);setTrimEnd(duration)}}/><button type="button" className="creator-remove" onClick={()=>{setVideoFile(null);setVideoDuration(0);setTrimStart(0);setTrimEnd(0);const input=document.getElementById('wisal-reel-file');if(input)input.value=''}}>Change video</button></div><div className="media-editor-section-title">Trim your Reel</div><p className="media-editor-note">Choose the section to publish. The edited clip is exported before upload.</p><div className="media-trim-times"><label>Start <b>{trimStart.toFixed(1)}s</b><input type="range" min="0" max={Math.max(videoDuration,0.1)} step="0.1" value={Math.min(trimStart,Math.max(videoDuration,0))} onChange={e=>setTrimStart(Math.min(Number(e.target.value),Math.max(0,trimEnd-0.2)))}/></label><label>End <b>{trimEnd.toFixed(1)}s</b><input type="range" min="0.1" max={Math.max(videoDuration,0.1)} step="0.1" value={Math.min(trimEnd,Math.max(videoDuration,0.1))} onChange={e=>setTrimEnd(Math.max(Number(e.target.value),trimStart+0.2))}/></label></div><div className="media-editor-tools"><button type="button" onClick={()=>{setTrimStart(0);setTrimEnd(videoDuration)}}>Use full video</button><span>{videoDuration?Math.max(0,trimEnd-trimStart).toFixed(1)+'s selected':'Loading video…'}</span></div><label className="creator-caption-label">Caption<textarea value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Write a caption… Add hashtags if you like." maxLength="500" rows="3"/></label><div className="creator-caption-count">{caption.length}/500</div><button className="btn btn-primary creator-share" disabled={uploading||!videoDuration||trimEnd<=trimStart}>{uploading?'Sharing your Reel…':'Share Reel'}</button></>}
+    {session?.user&&<div className="reel-create-wrap"><button type="button" className="btn btn-primary" onClick={()=>setShowUpload(v=>!v)}>{showUpload?'Close creator':'＋ Create Reel'}</button>{showUpload&&<form className="reel-upload-card reel-creator tiktok-editor" onSubmit={publishReel}>
+      <header className="tiktok-editor-top">
+        <button type="button" aria-label="Close editor" onClick={()=>setShowUpload(false)}>×</button>
+        <b>Edit video</b>
+        <button type="button" className="tiktok-next" disabled={!videoFile||!videoDuration} onClick={()=>setEditorTool('trim')}>Edit</button>
+      </header>
+      {!videoFile
+        ? <label className="creator-picker tiktok-picker" htmlFor="wisal-reel-file"><span>＋</span><b>Add video</b><small>Choose a clip from your gallery</small></label>
+        : <div className="tiktok-workspace">
+            <div className="tiktok-preview-column">
+              <div className="editor-preview-stage">
+                <video ref={creatorVideoRef} src={videoPreviewUrl} controls playsInline preload="metadata"
+                  style={{filter:editorFilters[selectedFilter],objectFit:cropMode}}
+                  onLoadedMetadata={e=>{const duration=e.currentTarget.duration||0;setVideoDuration(duration);setTrimStart(0);setTrimEnd(duration);e.currentTarget.playbackRate=playbackSpeed;e.currentTarget.volume=videoVolume}}/>
+                {overlayText.trim()&&<div className="editor-text-overlay">{overlayText}</div>}
+              </div>
+              <div className="editor-timeline">
+                <div className="editor-timeline-head"><b>Timeline</b><span>{Math.max(0,trimEnd-trimStart).toFixed(1)}s</span></div>
+                <div className="editor-trim-control">
+                  <label>IN <b>{trimStart.toFixed(1)}s</b><input type="range" min="0" max={Math.max(videoDuration,.1)} step=".1" value={Math.min(trimStart,Math.max(videoDuration,0))} onChange={e=>setTrimStart(Math.min(Number(e.target.value),Math.max(0,trimEnd-.2)))}/></label>
+                  <label>OUT <b>{trimEnd.toFixed(1)}s</b><input type="range" min=".1" max={Math.max(videoDuration,.1)} step=".1" value={Math.min(trimEnd,Math.max(videoDuration,.1))} onChange={e=>setTrimEnd(Math.max(Number(e.target.value),trimStart+.2))}/></label>
+                </div>
+              </div>
+            </div>
+            <div className="tiktok-tool-rail">
+              <button type="button" className={editorTool==='trim'?'active':''} onClick={()=>setEditorTool('trim')}><span>✂</span><small>Trim</small></button>
+              <button type="button" className={editorTool==='text'?'active':''} onClick={()=>setEditorTool('text')}><span>T</span><small>Text</small></button>
+              <button type="button" className={editorTool==='filters'?'active':''} onClick={()=>setEditorTool('filters')}><span>◐</span><small>Filters</small></button>
+              <button type="button" className={editorTool==='speed'?'active':''} onClick={()=>setEditorTool('speed')}><span>↗</span><small>Speed</small></button>
+              <button type="button" className={editorTool==='crop'?'active':''} onClick={()=>setEditorTool('crop')}><span>▣</span><small>Crop</small></button>
+              <button type="button" className={editorTool==='sound'?'active':''} onClick={()=>setEditorTool('sound')}><span>♫</span><small>Sound</small></button>
+            </div>
+          </div>}
+      {videoFile&&<div className="tiktok-tool-panel">
+        {editorTool==='trim'&&<div className="editor-tool-content"><b>Trim clip</b><p>Choose the part of your video you want to share.</p><button type="button" onClick={()=>{setTrimStart(0);setTrimEnd(videoDuration)}}>Use full video</button></div>}
+        {editorTool==='text'&&<div className="editor-tool-content"><b>Add text</b><textarea value={overlayText} onChange={e=>setOverlayText(e.target.value)} maxLength="90" placeholder="Type text to show on your video…"/><small>Text appears in the video preview.</small></div>}
+        {editorTool==='filters'&&<div className="editor-tool-content"><b>Filters</b><div className="editor-choice-row">{Object.keys(editorFilters).map(name=><button type="button" className={selectedFilter===name?'selected':''} onClick={()=>setSelectedFilter(name)}>{name[0].toUpperCase()+name.slice(1)}</button>)}</div></div>}
+        {editorTool==='speed'&&<div className="editor-tool-content"><b>Playback speed</b><div className="editor-choice-row">{[.5,.75,1,1.5,2].map(value=><button type="button" className={playbackSpeed===value?'selected':''} onClick={()=>{setPlaybackSpeed(value);if(creatorVideoRef.current)creatorVideoRef.current.playbackRate=value}}>{value}×</button>)}</div><small>Speed change is applied when the edited video is exported.</small></div>}
+        {editorTool==='crop'&&<div className="editor-tool-content"><b>Frame</b><div className="editor-choice-row"><button type="button" className={cropMode==='cover'?'selected':''} onClick={()=>setCropMode('cover')}>Fill</button><button type="button" className={cropMode==='contain'?'selected':''} onClick={()=>setCropMode('contain')}>Fit</button></div><small>Preview framing control.</small></div>}
+        {editorTool==='sound'&&<div className="editor-tool-content"><b>Original sound</b><label className="editor-volume">Volume <input type="range" min="0" max="1" step=".05" value={videoVolume} onChange={e=>{const value=Number(e.target.value);setVideoVolume(value);if(creatorVideoRef.current)creatorVideoRef.current.volume=value}}/></label></div>}
+        <label className="creator-caption-label">Caption<textarea value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Write a caption… Add hashtags if you like." maxLength="500" rows="2"/></label>
+        <div className="creator-caption-count">{caption.length}/500</div>
+        <button className="btn btn-primary creator-share" disabled={uploading||!videoDuration||trimEnd<=trimStart}>{uploading?'Sharing your Reel…':'Next · Share Reel'}</button>
+      </div>}
       <input id="wisal-reel-file" className="creator-hidden-input" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e=>setVideoFile(e.target.files?.[0]||null)}/>
     </form>}</div>}
     {loading?<div className="loading-card"><span className="spinner"/> Loading Reels…</div>:reels.length===0?<div className="empty-state"><strong>No videos yet</strong><p>Be the first to share a short video.</p>{!session?.user&&<button className="btn btn-primary" onClick={onRequireAuth}>Log in to share</button>}</div>:<div className="reels-feed" ref={feedRef}>{reels.map((reel,index)=>{
