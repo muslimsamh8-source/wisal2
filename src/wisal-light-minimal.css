@@ -66,3 +66,27 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 }
 /* Keep the immersive full-screen video viewer dark and cinematic. */
 .reels-page{background:#050505!important;color:#fff!important}
+
+/* Dedicated Communities discovery */
+.communities-page{display:grid;gap:18px}
+.communities-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 3px}
+.communities-heading h1{font-size:25px;letter-spacing:-.7px;margin:5px 0;color:#253633}
+.communities-heading p{font-size:12px;color:#7d8986;margin:0;line-height:1.7}
+.communities-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.community-card{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:17px;background:#fff;border:1px solid #e9eeec;border-radius:16px;box-shadow:0 2px 12px rgba(27,48,42,.035)}
+.community-card-mark,.communities-symbol{width:43px;height:43px;display:grid;place-items:center;border-radius:14px;background:#edf4f1;color:#397e75;font-size:21px}
+.community-card-copy{flex:1}
+.community-card-copy h2{font-size:15px;margin:0 0 7px;color:#253633}
+.community-card-copy p{font-size:12px;line-height:1.7;color:#687772;margin:0 0 8px}
+.community-card-copy small{font-size:10px;color:#899590}
+.community-card .btn{margin-top:auto}
+.communities-empty{display:grid;justify-items:center;text-align:center;gap:10px;padding:42px 20px;background:#fff;border:1px dashed #dce7e2;border-radius:17px}
+.communities-empty h2{font-size:17px;margin:0;color:#253633}
+.communities-empty p{max-width:330px;font-size:12px;line-height:1.8;color:#7d8986;margin:0 0 5px}
+@media(max-width:700px){
+ .communities-page{gap:12px}
+ .communities-heading h1{font-size:22px}
+ .communities-grid{grid-template-columns:1fr}
+ .community-card{padding:15px}
+ .communities-empty{padding:34px 16px}
+}
