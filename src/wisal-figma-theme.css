@@ -307,3 +307,50 @@ input,textarea{direction:auto;text-align:start}
 @media(prefers-reduced-motion:reduce){
   .reels-page .reels-feed{scroll-behavior:auto}
 }
+
+
+/* Minimal five-item bottom navigation inspired by the supplied reference */
+.mobile-nav{
+  position:fixed;z-index:100;left:50%;right:auto;bottom:0;
+  transform:translateX(-50%);width:min(100%,760px);
+  height:calc(76px + env(safe-area-inset-bottom));
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  align-items:center;gap:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));
+  background:rgba(255,255,255,.98);
+  border:1px solid #edf1ef;border-bottom:0;
+  border-radius:24px 24px 0 0;
+  box-shadow:0 -5px 28px rgba(30,62,54,.10);
+  backdrop-filter:blur(18px)
+}
+.mobile-nav button{
+  position:relative;min-width:0;min-height:54px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:5px;padding:5px 2px;border:0;border-radius:15px;
+  background:transparent;color:#8a9692
+}
+.mobile-nav button svg{width:23px;height:23px;stroke-width:2}
+.mobile-nav button small{font-size:10px;font-weight:600;line-height:1.1;white-space:nowrap}
+.mobile-nav button.active{background:transparent;color:#26988d}
+.mobile-nav button.active svg{color:#26988d;stroke-width:2.5}
+.mobile-nav button.mobile-nav-create svg{
+  width:25px;height:25px;padding:2px;border-radius:50%;
+  color:#fff;background:#26988d;stroke-width:2.4
+}
+.mobile-nav button.mobile-nav-create small{color:#6d817a}
+.mobile-nav .nav-count{
+  position:absolute;top:1px;right:calc(50% - 23px);
+  min-width:15px;height:15px;padding:0 4px;border-radius:99px;
+  background:#e95b78;color:#fff;font-size:9px;font-style:normal;
+  display:grid;place-items:center;border:1.5px solid #fff
+}
+.app-shell{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+@media(min-width:701px){
+  .mobile-nav{display:none}
+  .app-shell{padding-bottom:0}
+}
+@media(max-width:700px){
+  .mobile-nav{height:calc(75px + env(safe-area-inset-bottom));padding-left:10px;padding-right:10px}
+  .mobile-nav button{min-height:54px}
+  .mobile-nav button svg{width:22px;height:22px}
+  .mobile-nav button small{font-size:9px}
+}
