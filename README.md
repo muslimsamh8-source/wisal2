@@ -80,4 +80,4 @@ npm run preview
 
 انشر الدالة `cleanup-expired-stories`، ثم شغّلها دورياً من مجدول موثوق (كل 15–60 دقيقة). تستقبل POST مع ترويسة `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>`، وتحذف حتى 100 قصة منتهية وملفاتها في كل تشغيل. خزّن مفتاح الخدمة في Vault أو أسرار المجدول فقط؛ لا تضعه في المتصفح أو المستودع.
 
-**مهم:** وجود ملفات Edge Functions وmigrations في GitHub لا يعني أنها مطابقة تلقائياً لما هو منشور. يجب مراجعة سجل migrations وإصدارات الدوال في Supabase قبل أي نشر أو ترحيل جديد. دالة `wisal-recommendations` نشطة في المشروع، لكن مصدرها غير موجود حالياً ضمن ملفات هذا المستودع.
+**مهم:** وجود ملفات Edge Functions وmigrations في GitHub لا يعني أنها مطابقة تلقائياً لما هو منشور. يجب مراجعة سجل migrations وإصدارات الدوال في Supabase قبل أي نشر أو ترحيل جديد. دالة `wisal-recommendations` نشطة في المشروع ومصدرها محفوظ في `supabase/functions/wisal-recommendations/index.ts`؛ يجب مقارنة النسخة المنشورة مع المصدر قبل أي تحديث للدالة.
