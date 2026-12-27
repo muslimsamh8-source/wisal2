@@ -158,3 +158,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   .mobile-nav button svg{width:18px;height:18px}
   .mobile-nav button small{font-size:7px}
 }
+
+/* International English-first layout: natural left-to-right navigation and typography */
+:root{font-family:Inter,Arial,system-ui,sans-serif;direction:ltr}
+html,body,#root,.app-shell{direction:ltr}
+body{text-align:left}
+.topbar,.brand,.welcome-row,.section-heading,.composer-top{flex-direction:row}
+.topbar{flex-direction:row}
+.brand{flex-direction:row}
+.welcome-row,.section-heading,.composer-top{flex-direction:row}
+.nav-item,.person-row,.top-search,.profile-chip,.section-heading,.feed-title{text-align:left}
+input,textarea{direction:auto;text-align:start}
+[dir="rtl"]{direction:rtl;text-align:right}
+.post-content,.comments-area,.wa-message p{unicode-bidi:plaintext}
