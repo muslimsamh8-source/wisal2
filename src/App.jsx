@@ -62,12 +62,28 @@ function ReelsView({session,onMessage,onRequireAuth}) {
       entries.forEach(entry=>{
         const video=entry.target.querySelector('video');
         if(entry.isIntersecting&&entry.intersectionRatio>=0.7){
+          entry.target.dataset.active='true';
           if(video){video.muted=muted;video.play().catch(()=>{});}
-        }else if(video){video.pause();}
+        }else{
+          delete entry.target.dataset.active;
+          if(video)video.pause();
+        }
       });
     },{root,threshold:[0.25,0.7,0.9]});
     root.querySelectorAll('.reel-card').forEach(card=>observer.observe(card));
-    return()=>observer.disconnect();
+    const handleVisibility=()=>{
+      if(document.hidden){
+        Object.values(videoRefs.current).forEach(video=>video?.pause());
+      }else{
+        const current=root.querySelector('.reel-card[data-active="true"] video');
+        current?.play().catch(()=>{});
+      }
+    };
+    document.addEventListener('visibilitychange',handleVisibility);
+    return()=>{
+      observer.disconnect();
+      document.removeEventListener('visibilitychange',handleVisibility);
+    };
   },[reels,muted]);
   useEffect(()=>{Object.values(videoRefs.current).forEach(video=>{if(video)video.muted=muted;});},[muted]);
   useEffect(()=>{if(!videoFile){setVideoPreviewUrl('');return;}const url=URL.createObjectURL(videoFile);setVideoPreviewUrl(url);return()=>URL.revokeObjectURL(url)},[videoFile]);
