@@ -655,7 +655,7 @@ export default function App() {
         return;
       }
       if (authMode==='recovery') {
-        if(password.length<8) throw new Error('Your new password must contain at least 8 characters.');
+        if(password.length<8) throw new Error('Your new password must contain at least 8 characters.'); // كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل
         if(password!==confirmPassword) throw new Error('The passwords do not match.');
         const {error} = await supabase.auth.updateUser({password});
         if(error) throw error;
