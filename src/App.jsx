@@ -131,8 +131,10 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
 
   async function prepareReelVideo(file) {
     const exportSegments=(clipSegments.length?clipSegments:[{id:0,start:trimStart,end:trimEnd}])
+      .map(segment=>({...segment,start:Math.max(segment.start,trimStart),end:Math.min(segment.end,trimEnd)}))
       .filter(segment=>segment.end-segment.start>=0.15);
-    const hasEdits=trimStart>0.05||trimEnd<videoDuration-0.1||clipSegments.length>1||
+    const segmentsChanged=clipSegments.length>0&&(clipSegments.length!==1||clipSegments[0].start>0.05||clipSegments[0].end<videoDuration-0.1);
+    const hasEdits=trimStart>0.05||trimEnd<videoDuration-0.1||segmentsChanged||
       exportSegments.length!==(clipSegments.length||1)||playbackSpeed!==1||
       selectedFilter!=='none'||overlayText.trim()||cropMode!=='cover'||editorRotation!==0||editorMirror||musicFile;
     if(!hasEdits) return file;
