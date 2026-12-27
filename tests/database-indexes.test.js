@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const migration = readFileSync(
-  new URL('../supabase/migrations/20261223204500_add_missing_foreign_key_indexes.sql', import.meta.url),
+  new URL('../supabase/migrations/20261223180514_add_missing_foreign_key_indexes.sql', import.meta.url),
   'utf8'
 );
 const workflow = readFileSync(
@@ -23,7 +23,7 @@ test('pull requests run CI without deploying production', () => {
 });
 
 const storyAndAiMigration = readFileSync(
-  new URL('../supabase/migrations/20261223211000_secure_story_storage_and_ai_quota.sql', import.meta.url),
+  new URL('../supabase/migrations/20261223195556_secure_story_storage_and_ai_quota.sql', import.meta.url),
   'utf8'
 );
 const wisalAi = readFileSync(
@@ -98,7 +98,7 @@ test('expired story cleanup is service-role-only and deletes media before record
 });
 
 const chatIndexMigration = readFileSync(
-  new URL('../supabase/migrations/20261223230000_add_conversation_latest_message_index.sql', import.meta.url),
+  new URL('../supabase/migrations/20261223195758_add_conversation_latest_message_index.sql', import.meta.url),
   'utf8'
 );
 
