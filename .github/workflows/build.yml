@@ -2,7 +2,7 @@ name: Build and Deploy Wisal
 
 on:
   push:
-    branches: [main]
+    branches: [main, wisal-light-minimal]
   pull_request:
   workflow_dispatch:
 
