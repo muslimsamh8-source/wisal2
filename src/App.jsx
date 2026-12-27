@@ -243,7 +243,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
       const {data:{publicUrl}}=supabase.storage.from('reels').getPublicUrl(path);
       const {error:insertError}=await supabase.from('reels').insert({user_id:session.user.id,video_url:publicUrl,caption:caption.trim()});
       if(insertError){await supabase.storage.from('reels').remove([path]);throw insertError;}
-      setCaption('');setVideoFile(null);setVideoDuration(0);setTrimStart(0);setTrimEnd(0);setShowUpload(false);
+      setCaption('');setVideoFile(null);setVideoDuration(0);setTrimStart(0);setTrimEnd(0);setShowUpload(false);if(musicPreviewUrl)URL.revokeObjectURL(musicPreviewUrl);setMusicPreviewUrl('');setMusicFile(null);setPlayhead(0);
       const input=document.getElementById('wisal-reel-file');if(input)input.value='';
       onMessage('Reel published successfully.');
       await loadReels();
