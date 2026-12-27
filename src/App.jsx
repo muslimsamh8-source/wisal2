@@ -104,34 +104,34 @@ function ReelsView({session,onMessage,onRequireAuth,startInCreator=false}) {
     const video=document.createElement('video');
     const source=URL.createObjectURL(file);
     video.src=source;video.playsInline=true;video.preload='auto';video.muted=false;
-    let sourceStream;
-    let outputStream;
-    let stopAtEnd;
-    let drawFrame;
-    let exportTimer;
-    let animationFrame=0;
+    let sourceStream,outputStream,exportTimer,animationFrame=0,recorder;
     try {
-      // Start playback from the Share gesture so mobile browsers allow media capture.
-      const metadataReady=new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Could not read this video.'))});
+      const metadataReady=new Promise((resolve,reject)=>{
+        video.onloadedmetadata=resolve;
+        video.onerror=()=>reject(new Error('Could not read this video.'));
+      });
       const playback=video.play();
       await metadataReady;
       const capture=video.captureStream||video.mozCaptureStream;
       if(!capture||!window.MediaRecorder) throw new Error('Video editing export is not supported in this browser. Try Chrome on Android.');
       await playback;
+      const seeked=new Promise((resolve,reject)=>{
+        video.addEventListener('seeked',resolve,{once:true});
+        video.addEventListener('error',()=>reject(new Error('Could not seek in this video.')),{once:true});
+      });
       video.currentTime=trimStart;
-      await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Could not seek in this video.'))});
+      await seeked;
       sourceStream=capture.call(video);
-
       const canvas=document.createElement('canvas');
-      canvas.width=video.videoWidth||720;
-      canvas.height=video.videoHeight||1280;
+      const sourceWidth=video.videoWidth||720,sourceHeight=video.videoHeight||1280;
+      const scale=Math.min(1,1280/Math.max(sourceWidth,sourceHeight));
+      canvas.width=Math.max(2,Math.round(sourceWidth*scale));
+      canvas.height=Math.max(2,Math.round(sourceHeight*scale));
       const context=canvas.getContext('2d');
       if(!context||!canvas.captureStream) throw new Error('Visual editing export is not supported in this browser.');
       outputStream=canvas.captureStream(30);
-      // Keep the original audio track while the canvas supplies the edited picture.
       sourceStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));
-
-      drawFrame=()=>{
+      const drawFrame=()=>{
         if(video.readyState>=2){
           context.save();
           context.filter=reelFilter==='none'?'none':reelFilter;
@@ -139,65 +139,40 @@ function ReelsView({session,onMessage,onRequireAuth,startInCreator=false}) {
           context.restore();
           const overlay=reelOverlayText.trim();
           if(overlay){
-            const maxWidth=canvas.width*.84;
-            const fontSize=Math.max(28,Math.round(canvas.width*.065));
-            context.save();
-            context.font='800 '+fontSize+'px Arial, sans-serif';
-            context.textAlign='center';
-            context.textBaseline='middle';
-            context.lineJoin='round';
-            context.lineWidth=Math.max(3,fontSize*.13);
-            context.strokeStyle='rgba(0,0,0,.78)';
-            context.fillStyle='#ffffff';
-            const words=overlay.split(/\s+/);
-            const lines=[];
-            let line='';
-            words.forEach(word=>{
-              const candidate=line?line+' '+word:word;
-              if(line&&context.measureText(candidate).width>maxWidth){lines.push(line);line=word;}
-              else line=candidate;
-            });
+            const maxWidth=canvas.width*.84,fontSize=Math.max(22,Math.round(canvas.width*.065));
+            context.save();context.font='800 '+fontSize+'px Arial, sans-serif';
+            context.textAlign='center';context.textBaseline='middle';context.lineJoin='round';
+            context.lineWidth=Math.max(3,fontSize*.13);context.strokeStyle='rgba(0,0,0,.78)';context.fillStyle='#ffffff';
+            const words=overlay.split(/\s+/),lines=[];let line='';
+            words.forEach(word=>{const candidate=line?line+' '+word:word;if(line&&context.measureText(candidate).width>maxWidth){lines.push(line);line=word;}else line=candidate;});
             if(line)lines.push(line);
-            const lineHeight=fontSize*1.2;
-            const startY=canvas.height*.46-((lines.length-1)*lineHeight)/2;
-            lines.forEach((text,index)=>{
-              const y=startY+index*lineHeight;
-              context.strokeText(text,canvas.width/2,y,maxWidth);
-              context.fillText(text,canvas.width/2,y,maxWidth);
-            });
+            const lineHeight=fontSize*1.2,startY=canvas.height*.46-((lines.length-1)*lineHeight)/2;
+            lines.forEach((text,index)=>{const y=startY+index*lineHeight;context.strokeText(text,canvas.width/2,y,maxWidth);context.fillText(text,canvas.width/2,y,maxWidth);});
             context.restore();
           }
         }
         if(!video.paused&&!video.ended) animationFrame=requestAnimationFrame(drawFrame);
       };
-      drawFrame();
       const mimeCandidates=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
-      const mimeType=mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type));
-      const recorder=new MediaRecorder(outputStream,mimeType?{mimeType}:undefined);
+      const mimeType=typeof MediaRecorder.isTypeSupported==='function'?mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type)):undefined;
+      recorder=new MediaRecorder(outputStream,mimeType?{mimeType}:undefined);
       const chunks=[];
       const finished=new Promise((resolve,reject)=>{
         recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data)};
         recorder.onerror=()=>reject(new Error('Reel export failed. Try a shorter clip.'));
         recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||'video/webm'}));
       });
-      stopAtEnd=()=>{
-        if(video.currentTime>=trimEnd&&recorder.state==='recording'){
-          video.pause();
-          cancelAnimationFrame(animationFrame);
-          recorder.stop();
-        }
-      };
+      const stopAtEnd=()=>{if(recorder?.state==='recording'){video.pause();cancelAnimationFrame(animationFrame);recorder.stop();}};
       recorder.start(250);
-      video.addEventListener('timeupdate',stopAtEnd);
-      const blob=await Promise.race([finished,new Promise((_,reject)=>{exportTimer=setTimeout(()=>reject(new Error('Reel export took too long. Try a shorter clip.')),180000)})]);
-      if(!blob.size) throw new Error('The edited Reel is empty.');
+      video.addEventListener('timeupdate',()=>{if(video.currentTime>=trimEnd)stopAtEnd();});
+      video.addEventListener('ended',stopAtEnd,{once:true});
+      drawFrame();
+      const blob=await Promise.race([finished,new Promise((_,reject)=>{exportTimer=setTimeout(()=>reject(new Error('Reel export took too long. Try a shorter clip.')),180000);})]);
+      if(!blob.size)throw new Error('The edited Reel is empty.');
       const baseName=file.name.slice(0,file.name.lastIndexOf('.')>0?file.name.lastIndexOf('.'):file.name.length);
       return new File([blob],baseName+'-edited.webm',{type:blob.type||'video/webm'});
     } finally {
-      clearTimeout(exportTimer);
-      if(stopAtEnd) video.removeEventListener('timeupdate',stopAtEnd);
-      cancelAnimationFrame(animationFrame);
-      video.pause();
+      clearTimeout(exportTimer);cancelAnimationFrame(animationFrame);video.pause();
       sourceStream?.getTracks().forEach(track=>track.stop());
       outputStream?.getTracks().forEach(track=>track.stop());
       URL.revokeObjectURL(source);
@@ -266,7 +241,7 @@ function ReelsView({session,onMessage,onRequireAuth,startInCreator=false}) {
     <div className="reels-heading"><span className="reels-tab active">For You</span><span className="reels-live-mark">WISAL</span></div>
     {session?.user&&<div className="reel-create-wrap"><button type="button" className="btn btn-primary" onClick={()=>setShowUpload(v=>!v)}>{showUpload?'Close creator':'＋ Create Reel'}</button>{showUpload&&<form className="reel-upload-card reel-creator" onSubmit={publishReel}><div className="creator-studio-top"><button type="button" onClick={()=>setShowUpload(false)}>← Back to Reels</button><span>WISAAL STUDIO</span></div>
       <div className="creator-step-head"><span>01 / CREATE REEL</span><b>Choose your video</b><small>Pick a clip, preview it, add a caption, then share.</small></div>
-      {!videoFile?<label className="creator-picker" htmlFor="wisal-reel-file"><span>＋</span><b>Select video from gallery</b><small>MP4, WebM or MOV · up to 200 MB</small></label>:<><div className="creator-video-preview"><div className="creator-preview-stage"><video ref={creatorVideoRef} src={videoPreviewUrl} controls playsInline preload="metadata" style={{filter:reelFilter}} onLoadedMetadata={e=>{const duration=e.currentTarget.duration||0;setVideoDuration(duration);setTrimStart(0);setTrimEnd(duration)}}/><div className="creator-text-overlay">{reelOverlayText}</div></div>{coverPreview&&<div className="creator-cover-preview"><img src={coverPreview} alt="Selected cover preview"/><span>Cover preview · not saved to your profile</span></div>}<button type="button" className="creator-remove" onClick={()=>{setVideoFile(null);setVideoDuration(0);setTrimStart(0);setTrimEnd(0);setReelFilter('none');setReelOverlayText('');setCoverPreview('');const input=document.getElementById('wisal-reel-file');if(input)input.value=''}}>Change video</button></div><div className="media-editor-section-title">Trim your Reel</div><p className="media-editor-note">Choose the section to publish. The edited clip is exported before upload.</p><div className="media-trim-times"><label>Start <b>{trimStart.toFixed(1)}s</b><input type="range" min="0" max={Math.max(videoDuration,0.1)} step="0.1" value={Math.min(trimStart,Math.max(videoDuration,0))} onChange={e=>setTrimStart(Math.min(Number(e.target.value),Math.max(0,trimEnd-0.2)))}/></label><label>End <b>{trimEnd.toFixed(1)}s</b><input type="range" min="0.1" max={Math.max(videoDuration,0.1)} step="0.1" value={Math.min(trimEnd,Math.max(videoDuration,0.1))} onChange={e=>setTrimEnd(Math.max(Number(e.target.value),trimStart+0.2))}/></label></div><div className="media-editor-tools"><button type="button" onClick={()=>{setTrimStart(0);setTrimEnd(videoDuration)}}>Use full video</button><span>{videoDuration?Math.max(0,trimEnd-trimStart).toFixed(1)+'s selected':'Loading video…'}</span></div><div className="creator-advanced-tools"><div className="media-editor-section-title">Preview filters</div><div className="media-editor-tools">{[['none','Original'],['contrast(1.08) saturate(1.18)','Vivid'],['grayscale(1)','Mono'],['sepia(.28) contrast(1.05)','Warm'],['brightness(1.08) saturate(.82)','Soft']].map(([value,label])=><button type="button" className={reelFilter===value?'active':''} onClick={()=>setReelFilter(value)}>{label}</button>)}</div><small className="creator-tool-note">Filters affect this preview only. The uploaded video remains unchanged.</small><div className="media-editor-section-title">Text overlay preview</div><input className="creator-overlay-input" value={reelOverlayText} onChange={e=>setReelOverlayText(e.target.value.slice(0,60))} placeholder="Add text to preview…" maxLength="60"/><small className="creator-tool-note">Preview only — text is not burned into the exported video.</small><div className="media-editor-section-title">Choose cover frame</div><button type="button" className="creator-cover-button" onClick={()=>{const video=creatorVideoRef.current;if(!video||!video.videoWidth||!video.videoHeight)return;const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext('2d')?.drawImage(video,0,0,canvas.width,canvas.height);setCoverPreview(canvas.toDataURL('image/jpeg',.82))}}>Use current preview frame</button><small className="creator-tool-note">Cover is a local preview only; this database currently has no confirmed cover field.</small></div><label className="creator-caption-label">Caption<textarea value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Write a caption… Add hashtags if you like." maxLength="500" rows="3"/></label><div className="creator-caption-count">{caption.length}/500</div><button className="btn btn-primary creator-share" disabled={uploading||!videoDuration||trimEnd<=trimStart}>{uploading?'Sharing your Reel…':'Share Reel'}</button></>}
+      {!videoFile?<label className="creator-picker" htmlFor="wisal-reel-file"><span>＋</span><b>Select video from gallery</b><small>MP4, WebM or MOV · up to 200 MB</small></label>:<><div className="creator-video-preview"><div className="creator-preview-stage"><video ref={creatorVideoRef} src={videoPreviewUrl} controls playsInline preload="metadata" style={{filter:reelFilter}} onLoadedMetadata={e=>{const duration=e.currentTarget.duration||0;setVideoDuration(duration);setTrimStart(0);setTrimEnd(duration)}}/><div className="creator-text-overlay">{reelOverlayText}</div></div>{coverPreview&&<div className="creator-cover-preview"><img src={coverPreview} alt="Selected cover preview"/><span>Cover preview · not saved to your profile</span></div>}<button type="button" className="creator-remove" onClick={()=>{setVideoFile(null);setVideoDuration(0);setTrimStart(0);setTrimEnd(0);setReelFilter('none');setReelOverlayText('');setCoverPreview('');const input=document.getElementById('wisal-reel-file');if(input)input.value=''}}>Change video</button></div><div className="media-editor-section-title">Trim your Reel</div><p className="media-editor-note">Choose the section to publish. The edited clip is exported before upload.</p><div className="media-trim-times"><label>Start <b>{trimStart.toFixed(1)}s</b><input type="range" min="0" max={Math.max(videoDuration,0.1)} step="0.1" value={Math.min(trimStart,Math.max(videoDuration,0))} onChange={e=>setTrimStart(Math.min(Number(e.target.value),Math.max(0,trimEnd-0.2)))}/></label><label>End <b>{trimEnd.toFixed(1)}s</b><input type="range" min="0.1" max={Math.max(videoDuration,0.1)} step="0.1" value={Math.min(trimEnd,Math.max(videoDuration,0.1))} onChange={e=>setTrimEnd(Math.max(Number(e.target.value),trimStart+0.2))}/></label></div><div className="media-editor-tools"><button type="button" onClick={()=>{setTrimStart(0);setTrimEnd(videoDuration)}}>Use full video</button><span>{videoDuration?Math.max(0,trimEnd-trimStart).toFixed(1)+'s selected':'Loading video…'}</span></div><div className="creator-advanced-tools"><div className="media-editor-section-title">Preview filters</div><div className="media-editor-tools">{[['none','Original'],['contrast(1.08) saturate(1.18)','Vivid'],['grayscale(1)','Mono'],['sepia(.28) contrast(1.05)','Warm'],['brightness(1.08) saturate(.82)','Soft']].map(([value,label])=><button type="button" className={reelFilter===value?'active':''} onClick={()=>setReelFilter(value)}>{label}</button>)}</div><small className="creator-tool-note">Filters are applied to the exported video.</small><div className="media-editor-section-title">Text overlay preview</div><input className="creator-overlay-input" value={reelOverlayText} onChange={e=>setReelOverlayText(e.target.value.slice(0,60))} placeholder="Add text to preview…" maxLength="60"/><small className="creator-tool-note">Text is burned into the exported video.</small><div className="media-editor-section-title">Choose cover frame</div><button type="button" className="creator-cover-button" onClick={()=>{const video=creatorVideoRef.current;if(!video||!video.videoWidth||!video.videoHeight)return;const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext('2d')?.drawImage(video,0,0,canvas.width,canvas.height);setCoverPreview(canvas.toDataURL('image/jpeg',.82))}}>Use current preview frame</button><small className="creator-tool-note">Cover is a local preview only; this database currently has no confirmed cover field.</small></div><label className="creator-caption-label">Caption<textarea value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Write a caption… Add hashtags if you like." maxLength="500" rows="3"/></label><div className="creator-caption-count">{caption.length}/500</div><button className="btn btn-primary creator-share" disabled={uploading||!videoDuration||trimEnd<=trimStart}>{uploading?'Sharing your Reel…':'Share Reel'}</button></>}
       <input id="wisal-reel-file" className="creator-hidden-input" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e=>setVideoFile(e.target.files?.[0]||null)}/>
     </form>}</div>}
     {!showUpload&&(!session?.user&&startInCreator?<div className="creator-login-prompt"><h2>Create your next video</h2><p>Sign in to open the WISAAL video studio and publish a Reel.</p><button className="btn btn-primary" onClick={onRequireAuth}>Log in to create</button></div>:loading?<div className="loading-card"><span className="spinner"/> Loading Reels…</div>:reels.length===0?<div className="empty-state"><strong>No videos yet</strong><p>Be the first to share a short video.</p>{!session?.user&&<button className="btn btn-primary" onClick={onRequireAuth}>Log in to share</button>}</div>:<div className="reels-feed" ref={feedRef}>{reels.map((reel,index)=>{
