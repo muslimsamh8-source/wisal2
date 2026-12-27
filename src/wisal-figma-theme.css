@@ -1,0 +1,160 @@
+/* Wisal mobile UI — inspired by the approved mint-and-white Figma screens */
+:root{
+  --purple:#26988d;
+  --purple-dark:#187c73;
+  --ink:#243b39;
+  --muted:#81918e;
+  --line:#e5eeeb;
+  --card:#fff;
+}
+html,body,#root{min-height:100%;background:#f3f8f6}
+body{color:#243b39}
+.app-shell{min-height:100vh;background:#f3f8f6}
+.topbar{
+  position:sticky;top:0;z-index:30;height:62px;padding:0 16px;
+  display:flex;align-items:center;justify-content:space-between;
+  background:rgba(255,255,255,.96);border-bottom:1px solid #e8efec;
+  box-shadow:0 2px 12px rgba(32,91,78,.035);backdrop-filter:blur(14px)
+}
+.brand{gap:8px;color:#258e83;font-size:20px;font-weight:800;letter-spacing:-.4px}
+.brand-mark{width:30px;height:30px;border-radius:10px;background:#dff2ed;color:#218d81;box-shadow:none}
+.top-search{height:36px;max-width:220px;background:#f5f9f7;border:1px solid #e8efec;border-radius:11px}
+.top-search input{font-size:12px}
+.profile-chip{border:0;background:#f0f7f4;border-radius:999px;padding:5px 10px;color:#42635d}
+.layout{max-width:1180px;grid-template-columns:205px minmax(0,650px) 260px;gap:20px;margin:20px auto}
+.sidebar{top:82px}
+.sidebar nav{gap:5px}
+.nav-item{border-radius:12px;padding:11px 13px;color:#778984}
+.nav-item.active,.nav-item:hover{background:#e4f3ee;color:#238d81}
+.sidebar-note{background:#eff8f4;border:1px solid #e2f0e9;border-radius:15px}
+.feed-column{min-width:0}
+.stories-card,.composer-card,.post-card,.page-panel,.recommendations-panel,.profile-summary,.suggestions,.reel-card,.wisal-ai-page{
+  background:#fff;border:1px solid #e7efeb;border-radius:17px;
+  box-shadow:0 3px 14px rgba(37,83,69,.035)
+}
+.stories-card,.composer-card,.post-card{padding:15px 16px;margin-bottom:13px}
+.section-heading h2,.feed-title,.welcome-row h1{color:#2b4440}
+.section-heading button,.feed-title span,.eyebrow{color:#278f83}
+.stories-list{gap:13px}
+.story-ring{background:linear-gradient(145deg,#cce9df,#68b7a8);padding:3px}
+.story-ring span{border:2px solid #fff;background:#f6fbf8;color:#258f83}
+.story-ring.own{background:#e3f1eb}
+.story-ring.own span{color:#258f83}
+.composer-card{border-radius:16px}
+.composer-top input,.composer-card textarea{background:#f7faf8;border:1px solid #edf2ef;border-radius:12px}
+.composer-bottom{border-top:1px solid #edf2ef}
+.btn-primary{background:#26988d;color:#fff;border-radius:11px;box-shadow:0 3px 9px rgba(38,152,141,.12)}
+.btn-primary:hover{background:#187c73}
+.btn-outline{border-color:#cfe5dc;color:#258b80;background:#fff;border-radius:11px}
+.post-card{overflow:hidden}
+.post-head{padding-bottom:8px}
+.post-content{color:#3b514c;line-height:1.8}
+.post-stats{border-color:#edf2ef;color:#8b9994}
+.post-actions{border-top:1px solid #eff3f1}
+.post-actions .action{color:#71847e}
+.action.liked{color:#e56c88}
+.avatar{background:#e4f2ed;color:#268e82}
+.avatar.ring{outline-color:#55ad9f}
+.page-panel{padding:18px}
+.page-search,.page-panel input,.page-panel textarea{background:#f8fbf9;border:1px solid #e5eeea;border-radius:11px}
+.person-row,.suggestion{border-bottom:1px solid #eff3f1}
+.person-row button,.suggestion>button{border:0;border-radius:999px;background:#e8f5ef;color:#238b80;padding:7px 13px}
+.recommendations-panel{padding:16px}
+.recommendations-heading .eyebrow{color:#298f83}
+.recommendations-heading h2{color:#2b4440}
+.recommendations-tabs{border-color:#e8efec}
+.recommendations-tabs button.active{color:#218c80;border-color:#26988d}
+.recommendation-post,.recommendation-person,.recommendation-community{border:1px solid #e9f0ec;border-radius:13px}
+.recommendation-follow,.recommendation-join,.recommendation-post-footer button{background:#e7f4ef;color:#218b80;border-radius:999px}
+.community-mark{background:#e7f4ef;color:#258f83}
+.profile-page-pro{border:1px solid #e7efeb;border-radius:17px;background:#fff;overflow:hidden}
+.profile-cover{height:116px;background:linear-gradient(120deg,#d8eee6,#a9d8cb 55%,#e9f5ef)}
+.profile-cover:after{opacity:.18}
+.profile-cover-label{color:#397f72}
+.profile-header-pro{padding:0 17px 17px}
+.profile-hero-pro{margin-top:-35px;gap:13px}
+.profile-hero-pro>.avatar{border:4px solid #fff;box-shadow:0 2px 10px #234d3a12}
+.profile-identity h2{color:#2b4440}
+.profile-identity>span,.profile-bio{color:#81918c}
+.profile-actions{gap:7px;flex-wrap:wrap}
+.profile-actions button{font-size:11px}
+.profile-stats{border-color:#edf2ef}
+.profile-stats b{color:#2b514a}
+.profile-stats span{color:#8a9993}
+.profile-settings-card{background:#f8fbf9;border-color:#e7efeb}
+.profile-settings-shield,.profile-setting-status{background:#e6f3ee;color:#268d81}
+.profile-posts-heading{color:#4a655d}
+.profile-post-tile{border-radius:11px;overflow:hidden}
+.profile-empty{background:#f8fbf9;border:1px dashed #dcebe4;border-radius:14px}
+.profile-empty-icon{background:#e6f3ed;color:#26988d}
+.public-profile-page{background:#fff;border:1px solid #e7efeb;border-radius:17px}
+.public-profile-topbar{border-bottom:1px solid #edf2ef}
+.public-follow-btn,.public-message-btn{background:#26988d;border-radius:999px}
+.public-following-btn{background:#e7f4ef;color:#258b80;border-radius:999px}
+.wa-sidebar,.wa-chat-pane{background:#fff;border-color:#e7efeb}
+.wa-sidebar-head,.wa-chat-head{background:#fbfdfc;border-color:#eaf1ed}
+.wa-search,.wa-compose textarea{background:#f5f9f7;border-color:#e6efea;border-radius:12px}
+.wa-chat-list button.active{background:#eaf5f0}
+.wa-message-area{background:#f6faf8}
+.wa-message.mine,.wa-compose button{background:#26988d}
+.wa-welcome-mark{background:#e4f3ed;color:#26988d}
+.reels-heading h1{color:#2b4440}
+.reel-upload-card,.reel-card{border:1px solid #e7efeb;border-radius:16px}
+.creator-picker{background:#f4faf7;border-color:#cfe6db}
+.creator-picker>span{color:#26988d}
+.mobile-nav{
+  position:fixed;bottom:0;left:0;right:0;z-index:40;
+  display:grid;grid-template-columns:repeat(8,minmax(0,1fr));
+  height:calc(62px + env(safe-area-inset-bottom));
+  padding:5px 4px env(safe-area-inset-bottom);
+  background:rgba(255,255,255,.97);border-top:1px solid #e5eeea;
+  box-shadow:0 -4px 18px rgba(37,83,69,.045);backdrop-filter:blur(16px)
+}
+.mobile-nav button{min-width:0;border:0;border-radius:10px;background:transparent;color:#8b9993;gap:4px}
+.mobile-nav button svg{width:19px;height:19px}
+.mobile-nav button small{font-size:8px;white-space:nowrap}
+.mobile-nav button.active{color:#238e82;background:#eaf5f0}
+.mobile-nav button.active svg{color:#238e82}
+.toast{background:#244c45;border-radius:12px}
+.modal-backdrop{background:rgba(26,54,47,.42);backdrop-filter:blur(3px)}
+.auth-modal,.follow-list-modal,.story-creator,.media-editor,.wisal-call-panel{border:1px solid #e5eee9;border-radius:18px;box-shadow:0 16px 48px rgba(25,65,54,.14)}
+.auth-brand-icon{background:#e3f2ec;color:#238e82}
+.auth-modal input{border:1px solid #e3ede7;border-radius:11px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #77c3b1;outline-offset:2px}
+@media(max-width:1050px){.layout{grid-template-columns:180px minmax(0,1fr);gap:15px}}
+@media(max-width:700px){
+  html,body,#root{background:#f3f8f6}
+  .app-shell{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  .topbar{height:58px;padding:0 13px}
+  .brand{font-size:19px}
+  .brand-mark{width:29px;height:29px}
+  .top-search{width:38vw;max-width:160px;height:34px}
+  .top-search input{font-size:11px}
+  .top-search button{display:none}
+  .layout{display:block;margin:10px auto 0;padding:0 10px}
+  .sidebar,.right-column{display:none}
+  .feed-column{width:100%}
+  .welcome-row{padding:6px 3px 13px}
+  .welcome-row h1{font-size:20px}
+  .welcome-orb{width:43px;height:43px;border-radius:14px;background:#e5f3ed;color:#278f83}
+  .stories-card,.composer-card,.post-card,.page-panel,.recommendations-panel{border-radius:15px;padding:13px;margin-bottom:11px}
+  .stories-list{gap:11px}
+  .story small{font-size:9px}
+  .post-card .post-head{padding:0 0 8px}
+  .post-content{font-size:13px}
+  .profile-page-pro{border-radius:15px}
+  .profile-cover{height:102px}
+  .profile-header-pro{padding:0 12px 14px!important}
+  .profile-hero-pro{align-items:flex-end;gap:9px;margin-top:-34px}
+  .profile-hero-pro>.avatar{width:68px;height:68px}
+  .profile-hero-pro .profile-identity h2{font-size:15px}
+  .profile-hero-pro .profile-actions{gap:5px;margin-top:7px}
+  .profile-hero-pro .profile-actions button{min-height:29px;padding:5px 8px;font-size:9px}
+  .profile-stats{margin-top:12px}
+  .wa-sidebar{width:100%}
+  .wa-chat-pane{min-height:65vh}
+  .mobile-nav{height:calc(62px + env(safe-area-inset-bottom))}
+  .mobile-nav button{padding:4px 1px}
+  .mobile-nav button svg{width:18px;height:18px}
+  .mobile-nav button small{font-size:7px}
+}
