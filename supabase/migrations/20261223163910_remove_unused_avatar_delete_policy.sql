@@ -1,0 +1,1 @@
+drop policy if exists "Users delete own avatar files" on storage.objects;
