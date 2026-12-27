@@ -36,7 +36,6 @@ function ReelsView({session,onMessage,onRequireAuth}) {
   const [openComments,setOpenComments] = useState(null);
   const [busyLike,setBusyLike] = useState({});
   const [muted,setMuted] = useState(true);
-  const [activeReel,setActiveReel] = useState(0);
   const feedRef = useRef(null);
   const videoRefs = useRef({});
 
@@ -63,7 +62,6 @@ function ReelsView({session,onMessage,onRequireAuth}) {
       entries.forEach(entry=>{
         const video=entry.target.querySelector('video');
         if(entry.isIntersecting&&entry.intersectionRatio>=0.7){
-          const index=Number(entry.target.dataset.index||0);setActiveReel(index);
           if(video){video.muted=muted;video.play().catch(()=>{});}
         }else if(video){video.pause();}
       });
@@ -179,7 +177,7 @@ function ReelsView({session,onMessage,onRequireAuth}) {
   }
 
   return <section className="reels-page">
-    <div className="reels-heading"><button type="button" className="reels-tab active">For You</button><button type="button" className="reels-tab">Following</button><span className="reels-live-mark">WISAL</span></div>
+    <div className="reels-heading"><span className="reels-tab active">For You</span><span className="reels-live-mark">WISAL</span></div>
     {session?.user&&<div className="reel-create-wrap"><button type="button" className="btn btn-primary" onClick={()=>setShowUpload(v=>!v)}>{showUpload?'Close creator':'＋ Create Reel'}</button>{showUpload&&<form className="reel-upload-card reel-creator" onSubmit={publishReel}>
       <div className="creator-step-head"><span>01 / CREATE REEL</span><b>Choose your video</b><small>Pick a clip, preview it, add a caption, then share.</small></div>
       {!videoFile?<label className="creator-picker" htmlFor="wisal-reel-file"><span>＋</span><b>Select video from gallery</b><small>MP4, WebM or MOV · up to 200 MB</small></label>:<><div className="creator-video-preview"><video src={videoPreviewUrl} controls playsInline preload="metadata" onLoadedMetadata={e=>{const duration=e.currentTarget.duration||0;setVideoDuration(duration);setTrimStart(0);setTrimEnd(duration)}}/><button type="button" className="creator-remove" onClick={()=>{setVideoFile(null);setVideoDuration(0);setTrimStart(0);setTrimEnd(0);const input=document.getElementById('wisal-reel-file');if(input)input.value=''}}>Change video</button></div><div className="media-editor-section-title">Trim your Reel</div><p className="media-editor-note">Choose the section to publish. The edited clip is exported before upload.</p><div className="media-trim-times"><label>Start <b>{trimStart.toFixed(1)}s</b><input type="range" min="0" max={Math.max(videoDuration,0.1)} step="0.1" value={Math.min(trimStart,Math.max(videoDuration,0))} onChange={e=>setTrimStart(Math.min(Number(e.target.value),Math.max(0,trimEnd-0.2)))}/></label><label>End <b>{trimEnd.toFixed(1)}s</b><input type="range" min="0.1" max={Math.max(videoDuration,0.1)} step="0.1" value={Math.min(trimEnd,Math.max(videoDuration,0.1))} onChange={e=>setTrimEnd(Math.max(Number(e.target.value),trimStart+0.2))}/></label></div><div className="media-editor-tools"><button type="button" onClick={()=>{setTrimStart(0);setTrimEnd(videoDuration)}}>Use full video</button><span>{videoDuration?Math.max(0,trimEnd-trimStart).toFixed(1)+'s selected':'Loading video…'}</span></div><label className="creator-caption-label">Caption<textarea value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Write a caption… Add hashtags if you like." maxLength="500" rows="3"/></label><div className="creator-caption-count">{caption.length}/500</div><button className="btn btn-primary creator-share" disabled={uploading||!videoDuration||trimEnd<=trimStart}>{uploading?'Sharing your Reel…':'Share Reel'}</button></>}
@@ -191,7 +189,7 @@ function ReelsView({session,onMessage,onRequireAuth}) {
       return <article className="reel-card" key={reel.id} data-index={index}>
         <video ref={node=>{if(node)videoRefs.current[reel.id]=node;else delete videoRefs.current[reel.id];}} src={reel.video_url} muted={muted} loop playsInline autoPlay={index===0} preload={index===0?"auto":"metadata"} aria-label="Video from Wisal" onClick={e=>{const v=e.currentTarget;if(v.paused)v.play().catch(()=>{});else v.pause();}}/>
         <div className="reel-shade"/>
-        <div className="reel-caption"><div className="reel-author-line"><Avatar name={author} url={reel.profiles?.avatar_url} size="sm"/><b>@{reel.profiles?.username||'wisal_member'}</b><button type="button" className="reel-follow-chip" onClick={()=>{if(!session?.user)onRequireAuth();else onMessage("Follow this creator from their profile.");}}>Follow</button></div><p>{reel.caption||' '}</p><small>♪ Original audio · {timeAgo(reel.created_at)}</small></div>
+        <div className="reel-caption"><div className="reel-author-line"><Avatar name={author} url={reel.profiles?.avatar_url} size="sm"/><b>@{reel.profiles?.username||'wisal_member'}</b> </div><p>{reel.caption||' '}</p><small>♪ Original audio · {timeAgo(reel.created_at)}</small></div>
         <div className="reel-actions">
           <button type="button" className="reel-action reel-sound-toggle" onClick={()=>setMuted(v=>!v)}><span>{muted?"♪̸":"♪"}</span><small>{muted?"Sound off":"Sound on"}</small></button>
           <button className={liked?'reel-action selected':'reel-action'} disabled={busyLike[reel.id]} onClick={()=>toggleReelLike(reel)}><Icon name="heart"/><small>{reel.reel_likes?.length||0}</small></button>
