@@ -21,7 +21,7 @@ function Avatar({name, url, size='md', ring=false}) {
   return <span className={`avatar ${size} ${ring?'ring':''}`}>{url ? <img src={url} alt="" /> : initials(name)}</span>;
 }
 
-function ReelsView({session,onMessage,onRequireAuth}) {
+function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const [reels,setReels] = useState([]);
   const [loading,setLoading] = useState(true);
   const [uploading,setUploading] = useState(false);
@@ -55,6 +55,7 @@ function ReelsView({session,onMessage,onRequireAuth}) {
   }
 
   useEffect(()=>{loadReels();},[]);
+  useEffect(()=>{if(createRequest>0)setShowUpload(true);},[createRequest]);
   useEffect(()=>{
     const root=feedRef.current;
     if(!root||!reels.length||typeof IntersectionObserver==='undefined')return;
@@ -465,6 +466,7 @@ export default function App() {
   const [postMenuId,setPostMenuId] = useState(null);
   const [posting,setPosting] = useState(false);
   const [activeNav,setActiveNav] = useState('home');
+  const [createReelRequest,setCreateReelRequest] = useState(0);
   const [liked,setLiked] = useState({});
   const [commentText,setCommentText] = useState({});
   const [openComments,setOpenComments] = useState(null);
@@ -787,7 +789,7 @@ export default function App() {
       </aside>
 
       <main className="feed-column">
-        {activeNav==='ai' ? <WisalAIView session={session} onRequireAuth={()=>{setAuthMode('login');setAuthOpen(true)}}/> : activeNav==='saved' ? <section className='page-panel'><h2>Saved posts</h2>{savedPosts.length?savedPosts.map(post=><article className='post-card' key={post.id}><div className='post-head'><div className='author'><Avatar name={post.profiles?.display_name||post.profiles?.username} url={post.profiles?.avatar_url}/><div><strong>{post.profiles?.display_name||post.profiles?.username||'Wisal member'}</strong><small>@{post.profiles?.username||'wisal_member'} · {timeAgo(post.created_at)}</small></div></div><button className='icon-button' onClick={()=>toggleSavePost(post)} aria-label='Remove from saved'><Icon name='bookmark'/></button></div><p className='post-content'>{post.content}</p>{post.media_url&&(post.media_type==='video'?<video className='post-media' src={post.media_url} controls playsInline preload='metadata'/>:<img className='post-media' src={post.media_url} alt='Post attachment'/>)}<button className='action' onClick={()=>sharePost(post)}><Icon name='send'/><span>Share</span></button></article>):<p className='empty-state'>You haven't saved any posts yet.</p>}</section> : activeNav==='reels' ? <ReelsView onMessage={setMessage} session={session} onRequireAuth={()=>{setAuthMode('login');setAuthOpen(true)}}/> : activeNav==='search' ? <ExploreView people={people} term={searchTerm} setTerm={setSearchTerm} onFollow={followPerson} onChat={openChat} loading={peopleLoading}/> : activeNav==='heart' ? <NotificationsView items={notifications} unreadCount={unreadNotificationCount} onMarkRead={markNotificationsRead}/> : activeNav==='send' ? <div className='messages-route-placeholder'/> : activeNav==='public-profile' ? (viewedProfile ? <section className='public-profile-page'>
+        {activeNav==='ai' ? <WisalAIView session={session} onRequireAuth={()=>{setAuthMode('login');setAuthOpen(true)}}/> : activeNav==='saved' ? <section className='page-panel'><h2>Saved posts</h2>{savedPosts.length?savedPosts.map(post=><article className='post-card' key={post.id}><div className='post-head'><div className='author'><Avatar name={post.profiles?.display_name||post.profiles?.username} url={post.profiles?.avatar_url}/><div><strong>{post.profiles?.display_name||post.profiles?.username||'Wisal member'}</strong><small>@{post.profiles?.username||'wisal_member'} · {timeAgo(post.created_at)}</small></div></div><button className='icon-button' onClick={()=>toggleSavePost(post)} aria-label='Remove from saved'><Icon name='bookmark'/></button></div><p className='post-content'>{post.content}</p>{post.media_url&&(post.media_type==='video'?<video className='post-media' src={post.media_url} controls playsInline preload='metadata'/>:<img className='post-media' src={post.media_url} alt='Post attachment'/>)}<button className='action' onClick={()=>sharePost(post)}><Icon name='send'/><span>Share</span></button></article>):<p className='empty-state'>You haven't saved any posts yet.</p>}</section> : activeNav==='reels' ? <ReelsView onMessage={setMessage} session={session} createRequest={createReelRequest} onRequireAuth={()=>{setAuthMode('login');setAuthOpen(true)}}/> : activeNav==='search' ? <ExploreView people={people} term={searchTerm} setTerm={setSearchTerm} onFollow={followPerson} onChat={openChat} loading={peopleLoading}/> : activeNav==='heart' ? <NotificationsView items={notifications} unreadCount={unreadNotificationCount} onMarkRead={markNotificationsRead}/> : activeNav==='send' ? <div className='messages-route-placeholder'/> : activeNav==='public-profile' ? (viewedProfile ? <section className='public-profile-page'>
           <div className='public-profile-topbar'><button className='public-back-btn' onClick={()=>setActiveNav('home')} aria-label='Back to feed'>‹</button><div><strong>{viewedProfile.username||'Wisal member'}</strong><small>Wisal profile</small></div><button className='public-more-btn' onClick={()=>{if(navigator.share)navigator.share({title:'Wisal profile',url:window.location.href}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(window.location.href).then(()=>setMessage('Profile link copied.'))}}>•••</button></div>
           <div className='public-profile-summary'><div className='public-avatar-wrap'><Avatar name={viewedProfile.display_name||viewedProfile.username} url={viewedProfile.avatar_url} size='xl'/><span className='public-avatar-glow'></span></div><div className='public-profile-stats'><div><b>{viewedProfilePosts.length}</b><span>Posts</span></div><button type='button' onClick={()=>openFollowList('followers',viewedProfile.id)}><b>{viewedProfileStats.followers}</b><span>Followers</span></button><button type='button' onClick={()=>openFollowList('following',viewedProfile.id)}><b>{viewedProfileStats.following}</b><span>Following</span></button></div></div>
           <div className='public-profile-bio'><h2>{viewedProfile.display_name||viewedProfile.username||'Wisal member'}</h2><span className='public-username'>@{viewedProfile.username||'member'}</span><p>{viewedProfile.bio||'Welcome to my Wisal profile.'}</p></div>
@@ -830,7 +832,7 @@ export default function App() {
     <nav className="mobile-nav" aria-label="Main navigation">
       <button type="button" className={activeNav==='home'?'active':''} onClick={()=>setActiveNav('home')} aria-label="Home"><Icon name="home"/><small>Home</small></button>
       <button type="button" className={activeNav==='search'?'active':''} onClick={()=>setActiveNav('search')} aria-label="Explore"><Icon name="search"/><small>Explore</small></button>
-      <button type="button" className="mobile-nav-create" onClick={()=>{setActiveNav('home');requestAnimationFrame(()=>{const composerBox=document.querySelector('.composer-card');composerBox?.scrollIntoView({behavior:'smooth',block:'center'});composerBox?.querySelector('textarea')?.focus({preventScroll:true});});}} aria-label="Create post"><Icon name="plus"/><small>Create</small></button>
+      <button type="button" className={`mobile-nav-create ${activeNav==='reels'?'active':''}`} onClick={()=>{if(!session){setAuthMode('login');setAuthOpen(true);return;}setActiveNav('reels');setCreateReelRequest(value=>value+1);}} aria-label="Create video"><Icon name="plus"/><small>Create</small></button>
       <button type="button" className={activeNav==='heart'?'active':''} onClick={()=>{if(!session){setAuthMode('login');setAuthOpen(true);return}setActiveNav('heart')}} aria-label="Activity"><Icon name="heart"/><small>Activity</small>{unreadNotificationCount>0&&<i className="nav-count">{unreadNotificationCount>99?'99+':unreadNotificationCount}</i>}</button>
       <button type="button" className={activeNav==='user'?'active':''} onClick={()=>{if(!session){setAuthMode('login');setAuthOpen(true);return}setActiveNav('user')}} aria-label="Profile"><Icon name="user"/><small>Profile</small></button>
     </nav>
