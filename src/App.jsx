@@ -47,6 +47,8 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const [musicPreviewUrl,setMusicPreviewUrl] = useState('');
   const [musicVolume,setMusicVolume] = useState(0.8);
   const [playhead,setPlayhead] = useState(0);
+  const [clipSegments,setClipSegments] = useState([]);
+  const [activeSegmentId,setActiveSegmentId] = useState(null);
   const creatorVideoRef = useRef(null);
   const videoInputRef = useRef(null);
   const audioInputRef = useRef(null);
@@ -113,7 +115,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   function resetEditor() {
     setEditorTool('trim');setOverlayText('');setSelectedFilter('none');setPlaybackSpeed(1);setCropMode('cover');setVideoVolume(1);setEditorRotation(0);setEditorMirror(false);setTextPosition('center');setTextColor('#ffffff');setTrimStart(0);setTrimEnd(videoDuration);
     if(creatorVideoRef.current){creatorVideoRef.current.playbackRate=1;creatorVideoRef.current.volume=1;creatorVideoRef.current.pause();}
-    setEditorPlaying(false);setMusicFile(null);setMusicPreviewUrl('');setMusicVolume(.8);setPlayhead(0);
+    setEditorPlaying(false);setClipSegments(videoDuration?[{id:1,start:0,end:videoDuration}]:[]);setActiveSegmentId(1);setMusicFile(null);setMusicPreviewUrl('');setMusicVolume(.8);setPlayhead(0);
   }
 
   function chooseMusic(file) {
@@ -128,10 +130,13 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   }
 
   async function prepareReelVideo(file) {
-    const hasEdits=trimStart>0.05||trimEnd<videoDuration-0.1||playbackSpeed!==1||
+    const exportSegments=(clipSegments.length?clipSegments:[{id:0,start:trimStart,end:trimEnd}])
+      .filter(segment=>segment.end-segment.start>=0.15);
+    const hasEdits=trimStart>0.05||trimEnd<videoDuration-0.1||clipSegments.length>1||
+      exportSegments.length!==(clipSegments.length||1)||playbackSpeed!==1||
       selectedFilter!=='none'||overlayText.trim()||cropMode!=='cover'||editorRotation!==0||editorMirror||musicFile;
     if(!hasEdits) return file;
-    if(trimEnd<=trimStart) throw new Error('Choose a valid Reel trim range.');
+    if(!exportSegments.length) throw new Error('Keep at least one video segment before exporting.');
     if(!window.MediaRecorder) throw new Error('Video export is not supported in this browser. Try Chrome on Android.');
     const video=document.createElement('video');
     const source=URL.createObjectURL(file);
@@ -139,34 +144,29 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
     const ctx=canvas.getContext('2d');
     if(!ctx) throw new Error('Could not start the video editor on this device.');
-    let sourceStream=null,outputStream=null,musicStream=null,musicElement=null,raf=0,exportTimer=null,stopAtEnd=null;
+    let sourceStream=null,outputStream=null,musicStream=null,musicElement=null,raf=0,exportTimer=null;
     try {
-      await new Promise((resolve,reject)=>{
-        video.onloadedmetadata=resolve;
-        video.onerror=()=>reject(new Error('Could not read this video. Try an MP4 or WebM clip.'));
-      });
+      await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Could not read this video. Try an MP4 or WebM clip.'));});
       if(!canvas.captureStream) throw new Error('Edited video export is not supported in this browser. Try the latest Chrome.');
-      video.currentTime=trimStart;
-      await new Promise((resolve,reject)=>{
-        if(Math.abs(video.currentTime-trimStart)<0.02){resolve();return;}
-        video.onseeked=resolve;video.onerror=()=>reject(new Error('Could not seek in this video.'));
+      const seekTo=time=>new Promise((resolve,reject)=>{
+        if(Math.abs(video.currentTime-time)<0.025){resolve();return;}
+        const done=()=>{video.removeEventListener('seeked',done);resolve();};
+        video.addEventListener('seeked',done,{once:true});
+        video.addEventListener('error',()=>reject(new Error('Could not seek in this video.')),{once:true});
+        video.currentTime=time;
       });
       const mimeType=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
       if(!mimeType) throw new Error('This browser cannot encode the edited video. Try the latest Chrome.');
       outputStream=canvas.captureStream(30);
       const capture=video.captureStream||video.mozCaptureStream;
-      if(capture){
-        sourceStream=capture.call(video);
-        sourceStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));
-      }
+      if(capture){sourceStream=capture.call(video);sourceStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));}
       if(musicFile){
         const musicUrl=URL.createObjectURL(musicFile);
         musicElement=new Audio(musicUrl);musicElement.loop=true;musicElement.volume=musicVolume;musicElement.preload='auto';
         await new Promise((resolve,reject)=>{musicElement.oncanplaythrough=resolve;musicElement.onerror=()=>reject(new Error('Could not load the selected music track.'));musicElement.load();});
         const audioCapture=musicElement.captureStream||musicElement.mozCaptureStream;
         if(!audioCapture)throw new Error('Music track export is not supported in this browser.');
-        musicStream=audioCapture.call(musicElement);
-        musicStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));
+        musicStream=audioCapture.call(musicElement);musicStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));
         musicElement.currentTime=0;
       }
       const recorder=new MediaRecorder(outputStream,{mimeType});
@@ -190,7 +190,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
             ctx.save();ctx.filter='none';ctx.fillStyle=textColor;ctx.textAlign='center';ctx.textBaseline='middle';
             ctx.font='800 54px system-ui, sans-serif';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=10;ctx.shadowOffsetY=3;
             const lines=[];let line='';
-            overlayText.split(/\s+/).forEach(word=>{const test=line?line+' '+word:word;if(ctx.measureText(test).width>width*.82&&line){lines.push(line);line=word;}else line=test;});
+            overlayText.split(/\\s+/).forEach(word=>{const test=line?line+' '+word:word;if(ctx.measureText(test).width>width*.82&&line){lines.push(line);line=word;}else line=test;});
             if(line)lines.push(line);
             const lineHeight=64,totalHeight=lines.length*lineHeight;
             const y=textPosition==='top'?height*.16+totalHeight/2:textPosition==='bottom'?height*.84-totalHeight/2:height/2;
@@ -200,28 +200,51 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
         }
         if(recorder.state==='recording')raf=requestAnimationFrame(drawFrame);
       };
-      stopAtEnd=()=>{
-        if(video.currentTime>=trimEnd-0.04&&recorder.state==='recording'){
-          video.pause();cancelAnimationFrame(raf);recorder.stop();
-        }
-      };
-      video.addEventListener('timeupdate',stopAtEnd);
-      video.addEventListener('ended',stopAtEnd);
-      recorder.start(250);raf=requestAnimationFrame(drawFrame);
-      video.playbackRate=playbackSpeed;
-      await Promise.all([video.play(),musicElement?musicElement.play():Promise.resolve()]);
+      recorder.start(250);raf=requestAnimationFrame(drawFrame);video.playbackRate=playbackSpeed;
+      if(musicElement)await musicElement.play();
       exportTimer=setTimeout(()=>{if(recorder.state==='recording'){video.pause();recorder.stop();}},180000);
+      for(const segment of exportSegments){
+        await seekTo(segment.start);
+        await video.play();
+        await new Promise(resolve=>{
+          const check=()=>{
+            if(video.currentTime>=segment.end-0.035||video.ended){video.pause();video.removeEventListener('timeupdate',check);resolve();}
+          };
+          video.addEventListener('timeupdate',check);
+          check();
+        });
+      }
+      if(recorder.state==='recording')recorder.stop();
       const blob=await finished;
       if(!blob.size) throw new Error('The edited Reel is empty. Try another clip.');
       const baseName=file.name.slice(0,file.name.lastIndexOf('.')>0?file.name.lastIndexOf('.'):file.name.length);
       return new File([blob],baseName+'-edited.webm',{type:blob.type||'video/webm'});
     } finally {
-      clearTimeout(exportTimer);cancelAnimationFrame(raf);
-      if(stopAtEnd){video.removeEventListener('timeupdate',stopAtEnd);video.removeEventListener('ended',stopAtEnd);}
-      video.pause();musicElement?.pause();sourceStream?.getTracks().forEach(track=>track.stop());musicStream?.getTracks().forEach(track=>track.stop());outputStream?.getTracks().forEach(track=>track.stop());
+      clearTimeout(exportTimer);cancelAnimationFrame(raf);video.pause();musicElement?.pause();
+      sourceStream?.getTracks().forEach(track=>track.stop());musicStream?.getTracks().forEach(track=>track.stop());outputStream?.getTracks().forEach(track=>track.stop());
       if(musicElement?.src)URL.revokeObjectURL(musicElement.src);
       URL.revokeObjectURL(source);
     }
+  }
+
+  function splitActiveSegment() {
+    const video=creatorVideoRef.current;
+    const point=video?.currentTime??playhead;
+    const segment=clipSegments.find(item=>item.id===activeSegmentId);
+    if(!segment||point<=segment.start+0.15||point>=segment.end-0.15){onMessage('Move the playhead inside the selected clip before splitting.');return;}
+    const left={...segment,end:point};
+    const right={id:Date.now(),start:point,end:segment.end};
+    setClipSegments(items=>items.flatMap(item=>item.id===segment.id?[left,right]:[item]));
+    setActiveSegmentId(right.id);
+    setEditorTool('trim');
+  }
+
+  function removeActiveSegment() {
+    if(clipSegments.length<=1){onMessage('Keep at least one video segment.');return;}
+    const remaining=clipSegments.filter(item=>item.id!==activeSegmentId);
+    setClipSegments(remaining);
+    setActiveSegmentId(remaining[0]?.id??null);
+    if(remaining[0]&&creatorVideoRef.current){creatorVideoRef.current.currentTime=remaining[0].start;setPlayhead(remaining[0].start);}
   }
 
   async function publishReel(e) {
@@ -297,7 +320,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
               <div className="editor-preview-stage">
                 <video ref={creatorVideoRef} src={videoPreviewUrl} controls playsInline preload="metadata"
                   style={{filter:editorFilters[selectedFilter],objectFit:cropMode,transform:`rotate(${editorRotation}deg) scaleX(${editorMirror?-1:1})`}}
-                  onLoadedMetadata={e=>{const duration=e.currentTarget.duration||0;setVideoDuration(duration);setTrimStart(0);setTrimEnd(duration);e.currentTarget.playbackRate=playbackSpeed;e.currentTarget.volume=videoVolume}}
+                  onLoadedMetadata={e=>{const duration=e.currentTarget.duration||0;setVideoDuration(duration);setTrimStart(0);setTrimEnd(duration);setClipSegments([{id:1,start:0,end:duration}]);setActiveSegmentId(1);e.currentTarget.playbackRate=playbackSpeed;e.currentTarget.volume=videoVolume}}
                   onTimeUpdate={e=>setPlayhead(e.currentTarget.currentTime)}
                   onPlay={()=>setEditorPlaying(true)} onPause={()=>setEditorPlaying(false)}/>
                 {overlayText.trim()&&<div className={`editor-text-overlay position-${textPosition}`} style={{color:textColor}}>{overlayText}</div>}
@@ -306,7 +329,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
                 <div className="editor-timeline-head"><b>Timeline</b><span>{Math.max(0,trimEnd-trimStart).toFixed(1)}s</span></div>
                 <div className="editor-transport"><button type="button" onClick={toggleEditorPlayback}>{editorPlaying?'Ⅱ Pause':'▶ Play'}</button><button type="button" onClick={()=>{if(creatorVideoRef.current){creatorVideoRef.current.currentTime=trimStart;setPlayhead(trimStart)}}}>↤ Start</button><span>{playhead.toFixed(1)}s / {videoDuration.toFixed(1)}s</span></div>
                 <div className="capcut-track-stack">
-                  <div className="capcut-track-label">VIDEO</div><button type="button" className="capcut-video-clip" onClick={()=>{if(creatorVideoRef.current)creatorVideoRef.current.currentTime=trimStart}}>▰ {videoFile?.name||'Video clip'} <small>{Math.max(0,trimEnd-trimStart).toFixed(1)}s</small></button>
+                  <div className="capcut-track-label">VIDEO</div><div className="capcut-segment-track">{(clipSegments.length?clipSegments:[{id:0,start:trimStart,end:trimEnd}]).map((segment,index)=><button type="button" key={segment.id} className={`capcut-video-clip capcut-segment ${activeSegmentId===segment.id?'selected':''}`} onClick={()=>{setActiveSegmentId(segment.id);if(creatorVideoRef.current){creatorVideoRef.current.currentTime=segment.start;setPlayhead(segment.start)}}}>▰ Clip {index+1}<small>{(segment.end-segment.start).toFixed(1)}s</small></button>)}</div>
                   <div className="capcut-track-label">TEXT</div><button type="button" className="capcut-text-clip" onClick={()=>setEditorTool('text')}>{overlayText.trim()?`T  ${overlayText.slice(0,22)}`:'+ Add text layer'}</button>
                   <div className="capcut-track-label">AUDIO</div><button type="button" className="capcut-audio-clip" onClick={()=>musicFile?setEditorTool('sound'):audioInputRef.current?.click()}>{musicFile?`♫ ${musicFile.name}`:'+ Add music track'}</button>
                 </div>
@@ -328,7 +351,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
             </div>
           </div>}
       {videoFile&&<div className="tiktok-tool-panel">
-        {editorTool==='trim'&&<div className="editor-tool-content"><b>Trim clip</b><p>Choose the part of your video you want to share.</p><button type="button" onClick={()=>{setTrimStart(0);setTrimEnd(videoDuration)}}>Use full video</button></div>}
+        {editorTool==='trim'&&<div className="editor-tool-content"><b>Clip editing</b><p>Split the selected clip at the playhead, then select and remove unwanted segments. Kept segments export in timeline order.</p><div className="editor-choice-row"><button type="button" onClick={splitActiveSegment}>✂ Split at playhead</button><button type="button" onClick={removeActiveSegment} disabled={clipSegments.length<=1}>Delete selected clip</button><button type="button" onClick={()=>{setClipSegments([{id:1,start:0,end:videoDuration}]);setActiveSegmentId(1);setTrimStart(0);setTrimEnd(videoDuration)}}>Reset cuts</button></div><small>{clipSegments.length||1} segment(s) · selected {Math.max(0,(clipSegments.find(item=>item.id===activeSegmentId)?.end||trimEnd)-(clipSegments.find(item=>item.id===activeSegmentId)?.start||trimStart)).toFixed(1)}s</small></div>}
         {editorTool==='text'&&<div className="editor-tool-content"><b>Add text</b><textarea value={overlayText} onChange={e=>setOverlayText(e.target.value)} maxLength="90" placeholder="Type text to show on your video…"/><div className="editor-choice-row">{[['center','Center'],['top','Top'],['bottom','Bottom']].map(([value,label])=><button type="button" key={value} className={textPosition===value?'selected':''} onClick={()=>setTextPosition(value)}>{label}</button>)}{[['#ffffff','White'],['#ffe66d','Yellow'],['#ff6b8a','Pink']].map(([value,label])=><button type="button" key={value} className={textColor===value?'selected':''} onClick={()=>setTextColor(value)}>{label}</button>)}</div><small>Text style and position update in the live preview.</small></div>}
         {editorTool==='filters'&&<div className="editor-tool-content"><b>Filters</b><div className="editor-choice-row">{Object.keys(editorFilters).map(name=><button type="button" className={selectedFilter===name?'selected':''} onClick={()=>setSelectedFilter(name)}>{name[0].toUpperCase()+name.slice(1)}</button>)}</div></div>}
         {editorTool==='speed'&&<div className="editor-tool-content"><b>Playback speed</b><div className="editor-choice-row">{[.5,.75,1,1.5,2].map(value=><button type="button" className={playbackSpeed===value?'selected':''} onClick={()=>{setPlaybackSpeed(value);if(creatorVideoRef.current)creatorVideoRef.current.playbackRate=value}}>{value}×</button>)}</div><small>Speed change is applied when the edited video is exported.</small></div>}
