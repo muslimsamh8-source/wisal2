@@ -1,0 +1,68 @@
+/* WISAAL Light Minimal — incremental visual layer; preserves existing feature logic */
+:root{
+  --purple:#397e75;
+  --purple-dark:#2d6b63;
+  --ink:#202b2a;
+  --muted:#7d8986;
+  --line:#e9eeec;
+  --card:#ffffff;
+  font-family:Inter,Arial,system-ui,sans-serif;
+  color:var(--ink);
+  background:#f7f9f8;
+}
+html,body,#root{background:#f7f9f8;color:var(--ink)}
+body{font-family:Inter,Arial,system-ui,sans-serif}
+.app-shell{background:#f7f9f8;color:var(--ink)}
+.topbar{background:rgba(255,255,255,.96);border-bottom:1px solid #edf0ef;box-shadow:0 2px 12px rgba(24,42,37,.025)}
+.brand{color:#253633}
+.brand-mark{background:#e8f2ef;color:#397e75;box-shadow:none}
+.top-search{background:#f6f8f7;border-color:#edf0ef;border-radius:12px}
+.layout{gap:24px}
+.nav-item{color:#77827f;border-radius:12px}
+.nav-item.active,.nav-item:hover{background:#edf4f1;color:#397e75}
+.sidebar-note{background:#f0f5f3;border-color:#e7efeb}
+.welcome-row h1,.section-heading h2,.feed-title h2{color:#253633}
+.eyebrow,.section-heading button,.feed-title span{color:#397e75}
+.welcome-orb{background:#edf4f1;color:#397e75}
+.stories-card,.composer-card,.post-card,.profile-summary,.suggestions,.page-panel,.recommendations-panel,.profile-page-pro,.public-profile-page{
+  border-color:#e9eeec;box-shadow:0 2px 12px rgba(27,48,42,.035);border-radius:16px
+}
+.stories-card,.composer-card,.post-card{background:#fff}
+.story-ring{background:linear-gradient(145deg,#cfe5dc,#78b5a4)}
+.story-ring span{background:#f7fbf9;color:#397e75}
+.story-ring.own{background:#eaf2ee}
+.story-ring.own span{color:#397e75}
+.composer-top textarea,.composer-top input{background:#fafcfb;border:1px solid #eff2f0;border-radius:11px;padding:10px 12px}
+.btn-primary{background:#397e75;box-shadow:0 3px 9px rgba(57,126,117,.12);border-radius:10px}
+.btn-primary:hover{background:#2d6b63}
+.btn-outline{border-color:#dce8e3;color:#397e75}
+.post-content{color:#354440}
+.post-stats,.post-actions{border-color:#edf1ef}
+.avatar{background:#eaf2ee;color:#397e75}
+.page-panel,.recommendations-panel{background:#fff}
+.page-search,.profile-form input,.profile-form textarea,.chat-compose input,.chat-compose textarea{
+  background:#fafcfb;border-color:#e8eeeb;border-radius:10px
+}
+.person-row,.notification-row{border-color:#edf1ef}
+.person-row button,.suggestion>button,.recommendation-follow,.recommendation-join{
+  background:#edf4f1;color:#397e75;border-radius:999px
+}
+.toast{background:#263d38;border-radius:12px}
+.mobile-nav{background:rgba(255,255,255,.98);border-color:#e9eeec;box-shadow:0 -5px 24px rgba(27,48,42,.08)}
+.mobile-nav button{color:#87918e}
+.mobile-nav button.active,.mobile-nav button.active svg{color:#397e75}
+.mobile-nav button.mobile-nav-create svg{background:#397e75;color:#fff}
+.mobile-nav button.mobile-nav-create small{color:#71817b}
+.auth-modal,.instagram-auth{border-color:#e9eeec;box-shadow:0 16px 48px rgba(25,45,39,.12)}
+.auth-brand-icon{background:#eaf2ee;color:#397e75;box-shadow:none}
+.auth-modal input,.instagram-auth input{border-color:#e8eeeb;background:#fafcfb}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #91b9ae;outline-offset:2px}
+@media(max-width:700px){
+  html,body,#root,.app-shell{background:#f7f9f8}
+  .topbar{box-shadow:none}
+  .layout{margin:10px auto 0}
+  .stories-card,.composer-card,.post-card,.page-panel,.recommendations-panel{border-radius:15px}
+  .mobile-nav{border-radius:18px 18px 0 0}
+}
+/* Keep the immersive full-screen video viewer dark and cinematic. */
+.reels-page{background:#050505!important;color:#fff!important}
