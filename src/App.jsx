@@ -43,8 +43,13 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const [editorPlaying,setEditorPlaying] = useState(false);
   const [textPosition,setTextPosition] = useState('center');
   const [textColor,setTextColor] = useState('#ffffff');
+  const [musicFile,setMusicFile] = useState(null);
+  const [musicPreviewUrl,setMusicPreviewUrl] = useState('');
+  const [musicVolume,setMusicVolume] = useState(0.8);
+  const [playhead,setPlayhead] = useState(0);
   const creatorVideoRef = useRef(null);
   const videoInputRef = useRef(null);
+  const audioInputRef = useRef(null);
   const editorFilters = {none:'none',vivid:'saturate(1.35) contrast(1.08)',warm:'sepia(.22) saturate(1.18)',mono:'grayscale(1)',cinema:'contrast(1.18) saturate(.82) brightness(.94)'};
 
   const [commentText,setCommentText] = useState({});
@@ -108,7 +113,13 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   function resetEditor() {
     setEditorTool('trim');setOverlayText('');setSelectedFilter('none');setPlaybackSpeed(1);setCropMode('cover');setVideoVolume(1);setEditorRotation(0);setEditorMirror(false);setTextPosition('center');setTextColor('#ffffff');setTrimStart(0);setTrimEnd(videoDuration);
     if(creatorVideoRef.current){creatorVideoRef.current.playbackRate=1;creatorVideoRef.current.volume=1;creatorVideoRef.current.pause();}
-    setEditorPlaying(false);
+    setEditorPlaying(false);setMusicFile(null);setMusicPreviewUrl('');setMusicVolume(.8);setPlayhead(0);
+  }
+
+  function chooseMusic(file) {
+    if(!file)return;
+    if(musicPreviewUrl)URL.revokeObjectURL(musicPreviewUrl);
+    setMusicFile(file);setMusicPreviewUrl(URL.createObjectURL(file));
   }
 
   async function toggleEditorPlayback() {
@@ -118,7 +129,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
 
   async function prepareReelVideo(file) {
     const hasEdits=trimStart>0.05||trimEnd<videoDuration-0.1||playbackSpeed!==1||
-      selectedFilter!=='none'||overlayText.trim()||cropMode!=='cover'||editorRotation!==0||editorMirror;
+      selectedFilter!=='none'||overlayText.trim()||cropMode!=='cover'||editorRotation!==0||editorMirror||musicFile;
     if(!hasEdits) return file;
     if(trimEnd<=trimStart) throw new Error('Choose a valid Reel trim range.');
     if(!window.MediaRecorder) throw new Error('Video export is not supported in this browser. Try Chrome on Android.');
@@ -128,7 +139,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
     const ctx=canvas.getContext('2d');
     if(!ctx) throw new Error('Could not start the video editor on this device.');
-    let sourceStream=null,outputStream=null,raf=0,exportTimer=null,stopAtEnd=null;
+    let sourceStream=null,outputStream=null,musicStream=null,musicElement=null,raf=0,exportTimer=null,stopAtEnd=null;
     try {
       await new Promise((resolve,reject)=>{
         video.onloadedmetadata=resolve;
@@ -147,6 +158,16 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
       if(capture){
         sourceStream=capture.call(video);
         sourceStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));
+      }
+      if(musicFile){
+        const musicUrl=URL.createObjectURL(musicFile);
+        musicElement=new Audio(musicUrl);musicElement.loop=true;musicElement.volume=musicVolume;musicElement.preload='auto';
+        await new Promise((resolve,reject)=>{musicElement.oncanplaythrough=resolve;musicElement.onerror=()=>reject(new Error('Could not load the selected music track.'));musicElement.load();});
+        const audioCapture=musicElement.captureStream||musicElement.mozCaptureStream;
+        if(!audioCapture)throw new Error('Music track export is not supported in this browser.');
+        musicStream=audioCapture.call(musicElement);
+        musicStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));
+        musicElement.currentTime=0;
       }
       const recorder=new MediaRecorder(outputStream,{mimeType});
       const chunks=[];
@@ -188,7 +209,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
       video.addEventListener('ended',stopAtEnd);
       recorder.start(250);raf=requestAnimationFrame(drawFrame);
       video.playbackRate=playbackSpeed;
-      await video.play();
+      await Promise.all([video.play(),musicElement?musicElement.play():Promise.resolve()]);
       exportTimer=setTimeout(()=>{if(recorder.state==='recording'){video.pause();recorder.stop();}},180000);
       const blob=await finished;
       if(!blob.size) throw new Error('The edited Reel is empty. Try another clip.');
@@ -197,7 +218,8 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     } finally {
       clearTimeout(exportTimer);cancelAnimationFrame(raf);
       if(stopAtEnd){video.removeEventListener('timeupdate',stopAtEnd);video.removeEventListener('ended',stopAtEnd);}
-      video.pause();sourceStream?.getTracks().forEach(track=>track.stop());outputStream?.getTracks().forEach(track=>track.stop());
+      video.pause();musicElement?.pause();sourceStream?.getTracks().forEach(track=>track.stop());musicStream?.getTracks().forEach(track=>track.stop());outputStream?.getTracks().forEach(track=>track.stop());
+      if(musicElement?.src)URL.revokeObjectURL(musicElement.src);
       URL.revokeObjectURL(source);
     }
   }
@@ -276,12 +298,19 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
                 <video ref={creatorVideoRef} src={videoPreviewUrl} controls playsInline preload="metadata"
                   style={{filter:editorFilters[selectedFilter],objectFit:cropMode,transform:`rotate(${editorRotation}deg) scaleX(${editorMirror?-1:1})`}}
                   onLoadedMetadata={e=>{const duration=e.currentTarget.duration||0;setVideoDuration(duration);setTrimStart(0);setTrimEnd(duration);e.currentTarget.playbackRate=playbackSpeed;e.currentTarget.volume=videoVolume}}
+                  onTimeUpdate={e=>setPlayhead(e.currentTarget.currentTime)}
                   onPlay={()=>setEditorPlaying(true)} onPause={()=>setEditorPlaying(false)}/>
                 {overlayText.trim()&&<div className={`editor-text-overlay position-${textPosition}`} style={{color:textColor}}>{overlayText}</div>}
               </div>
               <div className="editor-timeline">
                 <div className="editor-timeline-head"><b>Timeline</b><span>{Math.max(0,trimEnd-trimStart).toFixed(1)}s</span></div>
-                <div className="editor-transport"><button type="button" onClick={toggleEditorPlayback}>{editorPlaying?'Ⅱ Pause':'▶ Play'}</button><button type="button" onClick={()=>{if(creatorVideoRef.current)creatorVideoRef.current.currentTime=trimStart}}>↤ Start</button><span>{creatorVideoRef.current?creatorVideoRef.current.currentTime.toFixed(1):'0.0'}s / {videoDuration.toFixed(1)}s</span></div>
+                <div className="editor-transport"><button type="button" onClick={toggleEditorPlayback}>{editorPlaying?'Ⅱ Pause':'▶ Play'}</button><button type="button" onClick={()=>{if(creatorVideoRef.current){creatorVideoRef.current.currentTime=trimStart;setPlayhead(trimStart)}}}>↤ Start</button><span>{playhead.toFixed(1)}s / {videoDuration.toFixed(1)}s</span></div>
+                <div className="capcut-track-stack">
+                  <div className="capcut-track-label">VIDEO</div><button type="button" className="capcut-video-clip" onClick={()=>{if(creatorVideoRef.current)creatorVideoRef.current.currentTime=trimStart}}>▰ {videoFile?.name||'Video clip'} <small>{Math.max(0,trimEnd-trimStart).toFixed(1)}s</small></button>
+                  <div className="capcut-track-label">TEXT</div><button type="button" className="capcut-text-clip" onClick={()=>setEditorTool('text')}>{overlayText.trim()?`T  ${overlayText.slice(0,22)}`:'+ Add text layer'}</button>
+                  <div className="capcut-track-label">AUDIO</div><button type="button" className="capcut-audio-clip" onClick={()=>musicFile?setEditorTool('sound'):audioInputRef.current?.click()}>{musicFile?`♫ ${musicFile.name}`:'+ Add music track'}</button>
+                </div>
+                <label className="capcut-playhead">Playhead <input type="range" min={trimStart} max={Math.max(trimStart+.1,trimEnd)} step=".1" value={Math.min(playhead,Math.max(trimStart,trimEnd))} onChange={e=>{const value=Number(e.target.value);setPlayhead(value);if(creatorVideoRef.current)creatorVideoRef.current.currentTime=value}}/></label>
                 <div className="editor-trim-control">
                   <label>IN <b>{trimStart.toFixed(1)}s</b><input type="range" min="0" max={Math.max(videoDuration,.1)} step=".1" value={Math.min(trimStart,Math.max(videoDuration,0))} onChange={e=>setTrimStart(Math.min(Number(e.target.value),Math.max(0,trimEnd-.2)))}/></label>
                   <label>OUT <b>{trimEnd.toFixed(1)}s</b><input type="range" min=".1" max={Math.max(videoDuration,.1)} step=".1" value={Math.min(trimEnd,Math.max(videoDuration,.1))} onChange={e=>setTrimEnd(Math.max(Number(e.target.value),trimStart+.2))}/></label>
@@ -304,12 +333,13 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
         {editorTool==='filters'&&<div className="editor-tool-content"><b>Filters</b><div className="editor-choice-row">{Object.keys(editorFilters).map(name=><button type="button" className={selectedFilter===name?'selected':''} onClick={()=>setSelectedFilter(name)}>{name[0].toUpperCase()+name.slice(1)}</button>)}</div></div>}
         {editorTool==='speed'&&<div className="editor-tool-content"><b>Playback speed</b><div className="editor-choice-row">{[.5,.75,1,1.5,2].map(value=><button type="button" className={playbackSpeed===value?'selected':''} onClick={()=>{setPlaybackSpeed(value);if(creatorVideoRef.current)creatorVideoRef.current.playbackRate=value}}>{value}×</button>)}</div><small>Speed change is applied when the edited video is exported.</small></div>}
         {editorTool==='crop'&&<div className="editor-tool-content"><b>Frame</b><div className="editor-choice-row"><button type="button" className={cropMode==='cover'?'selected':''} onClick={()=>setCropMode('cover')}>Fill</button><button type="button" className={cropMode==='contain'?'selected':''} onClick={()=>setCropMode('contain')}>Fit</button></div><small>Preview framing control.</small></div>}
-        {editorTool==='sound'&&<div className="editor-tool-content"><b>Audio mixer</b><label className="editor-volume">Original audio <input type="range" min="0" max="1" step=".05" value={videoVolume} onChange={e=>{const value=Number(e.target.value);setVideoVolume(value);if(creatorVideoRef.current)creatorVideoRef.current.volume=value}}/></label><div className="editor-choice-row"><button type="button" onClick={()=>{setVideoVolume(0);if(creatorVideoRef.current)creatorVideoRef.current.volume=0}}>Mute clip</button><button type="button" onClick={()=>{setVideoVolume(1);if(creatorVideoRef.current)creatorVideoRef.current.volume=1}}>Restore audio</button></div><small>Music library and multi-track mixing are not connected yet.</small></div>}
+        {editorTool==='sound'&&<div className="editor-tool-content"><b>Audio mixer</b><label className="editor-volume">Original audio <input type="range" min="0" max="1" step=".05" value={videoVolume} onChange={e=>{const value=Number(e.target.value);setVideoVolume(value);if(creatorVideoRef.current)creatorVideoRef.current.volume=value}}/></label><div className="editor-choice-row"><button type="button" onClick={()=>{setVideoVolume(0);if(creatorVideoRef.current)creatorVideoRef.current.volume=0}}>Mute clip</button><button type="button" onClick={()=>{setVideoVolume(1);if(creatorVideoRef.current)creatorVideoRef.current.volume=1}}>Restore audio</button><button type="button" onClick={()=>audioInputRef.current?.click()}>＋ Add music</button></div>{musicFile&&<><small>Track: {musicFile.name}</small><label className="editor-volume">Music volume <input type="range" min="0" max="1" step=".05" value={musicVolume} onChange={e=>setMusicVolume(Number(e.target.value))}/></label><audio controls src={musicPreviewUrl}/><button type="button" onClick={()=>{URL.revokeObjectURL(musicPreviewUrl);setMusicPreviewUrl('');setMusicFile(null)}}>Remove music track</button></>}<small>Music is added as a separate audio layer and included in export when supported by the browser.</small></div>}
         {editorTool==='transform'&&<div className="editor-tool-content"><b>Transform & framing</b><div className="editor-choice-row"><button type="button" onClick={()=>setEditorRotation(v=>(v+270)%360)}>↶ Rotate left</button><button type="button" onClick={()=>setEditorRotation(v=>(v+90)%360)}>↷ Rotate right</button><button type="button" className={editorMirror?'selected':''} onClick={()=>setEditorMirror(v=>!v)}>⇋ Mirror</button></div><div className="editor-choice-row"><button type="button" className={cropMode==='cover'?'selected':''} onClick={()=>setCropMode('cover')}>Fill 9:16</button><button type="button" className={cropMode==='contain'?'selected':''} onClick={()=>setCropMode('contain')}>Fit</button></div><small>Changes update the live preview.</small></div>}
         <label className="creator-caption-label">Caption<textarea value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Write a caption… Add hashtags if you like." maxLength="500" rows="2"/></label>
         <div className="creator-caption-count">{caption.length}/500</div>
         <button className="btn btn-primary creator-share" disabled={uploading||!videoDuration||trimEnd<=trimStart}>{uploading?'Sharing your Reel…':'Next · Share Reel'}</button>
       </div>}
+      <input ref={audioInputRef} className="creator-hidden-input" type="file" accept="audio/*" onChange={e=>chooseMusic(e.target.files?.[0])}/>
       <input ref={videoInputRef} id="wisal-reel-file" className="creator-hidden-input" type="file" accept="video/*" onChange={e=>{const file=e.target.files?.[0]||null;if(file){setVideoFile(file);setVideoDuration(0);setTrimStart(0);setTrimEnd(0);resetEditor();}e.target.value=''}}/>
     </form>}</div>}
     {loading?<div className="loading-card"><span className="spinner"/> Loading Reels…</div>:reels.length===0?<div className="empty-state"><strong>No videos yet</strong><p>Be the first to share a short video.</p>{!session?.user&&<button className="btn btn-primary" onClick={onRequireAuth}>Log in to share</button>}</div>:<div className="reels-feed" ref={feedRef}>{reels.map((reel,index)=>{
