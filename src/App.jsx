@@ -6,11 +6,11 @@ const authRedirectUrl = () => new URL(import.meta.env.BASE_URL || '/', window.lo
 const normalizeEmail = (value='') => value.trim().toLowerCase();
 const authErrorMessage = (error) => {
   const message = error?.message || '';
-  if (/invalid login credentials/i.test(message)) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة. تحقق منهما أو استخدم «نسيت كلمة المرور؟».';
-  if (/email not confirmed/i.test(message)) return 'يجب تأكيد بريدك الإلكتروني أولاً. افتح رسالة التأكيد ثم حاول تسجيل الدخول.';
-  if (/password.*(weak|short|characters)/i.test(message)) return 'كلمة المرور قصيرة أو ضعيفة. استخدم 8 أحرف على الأقل.';
-  if (/rate limit|too many requests/i.test(message)) return 'محاولات كثيرة خلال وقت قصير. انتظر قليلاً ثم حاول مجدداً.';
-  return message || 'تعذر إكمال العملية. حاول مرة أخرى.';
+  if (/invalid login credentials/i.test(message)) return 'Incorrect email or password. Check your details or use “Forgot password?”.';
+  if (/email not confirmed/i.test(message)) return 'Please verify your email address before signing in. Open the confirmation email and try again.';
+  if (/password.*(weak|short|characters)/i.test(message)) return 'Your password is too short or weak. Use at least 8 characters.';
+  if (/rate limit|too many requests/i.test(message)) return 'Too many attempts. Please wait a moment and try again.';
+  return message || 'Something went wrong. Please try again.';
 };
 const timeAgo = (date) => {
   const mins = Math.max(1, Math.floor((Date.now()-new Date(date).getTime())/60000));
@@ -210,7 +210,7 @@ function RecommendationsPanel({data,loading,onRefresh,onFollow,onOpenProfile,onO
 }
 
 function WisalAIView({session,onRequireAuth}) {
- const [messages,setMessages]=useState([{role:'assistant',content:'مرحباً بك في Wisal AI ✨\nأنا مساعدك الذكي داخل وصال. كيف أستطيع مساعدتك اليوم؟'}]);
+ const [messages,setMessages]=useState([{role:'assistant',content:'Welcome to Wisal AI ✨\nI’m your intelligent companion. How can I help you today?'}]);
  const [draft,setDraft]=useState('');
  const [sending,setSending]=useState(false);
  const [error,setError]=useState('');
@@ -231,7 +231,7 @@ function WisalAIView({session,onRequireAuth}) {
    setMessages(current=>[...current,{role:'assistant',content:data.reply}]);
   }catch(err){
    const detail=err?.message||'Could not connect to Wisal AI.';
-   setError(detail.includes('Failed to send')||detail.includes('fetch')?'تعذر الاتصال بالمساعد. تحقق من الاتصال وحاول مرة أخرى.':detail);
+   setError(detail.includes('Failed to send')||detail.includes('fetch')?'Unable to connect to the assistant. Check your connection and try again.':detail);
   }finally{setSending(false);}
  }
  return <section className="wisal-ai-page">
@@ -352,9 +352,9 @@ function ProfileView({draft,setDraft,onSave,busy,email,profile,posts,followStats
   try {
    const {error}=await supabase.auth.resetPasswordForEmail(normalizeEmail(email),{redirectTo:authRedirectUrl()});
    if(error)throw error;
-   setSettingsMessage('تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك. افحص صندوق الوارد والرسائل غير المرغوب فيها.');
+   setSettingsMessage('A password reset link has been sent to your email. Check your inbox and spam folder.');
   } catch(error) {
-   setSettingsMessage('تعذر إرسال رابط إعادة التعيين: '+authErrorMessage(error));
+   setSettingsMessage('Unable to send the reset link: '+authErrorMessage(error));
   } finally {setSecurityBusy(false);}
  }
  return <section className="profile-page profile-page-pro">
@@ -470,7 +470,7 @@ export default function App() {
       setSession(next);
       if(event==='PASSWORD_RECOVERY'){
         setAuthMode('recovery');setAuthOpen(true);setPassword('');setConfirmPassword('');
-        setMessage('أدخل كلمة المرور الجديدة وأكدها لإتمام إعادة التعيين.');
+        setMessage('Enter and confirm your new password to complete the reset.');
       }
     });
     supabase.auth.getSession().then(({data,error})=>{
@@ -611,7 +611,7 @@ export default function App() {
     try {
       if (authMode==='forgot') {
         const normalizedEmail=normalizeEmail(email);
-        if(!normalizedEmail)throw new Error('أدخل البريد الإلكتروني المرتبط بحسابك.');
+        if(!normalizedEmail)throw new Error('Enter the email address associated with your account.');
         const {error} = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
           redirectTo: authRedirectUrl()
         });
@@ -620,17 +620,17 @@ export default function App() {
         return;
       }
       if (authMode==='recovery') {
-        if(password.length<8) throw new Error('كلمة المرور الجديدة يجب أن تتكون من 8 أحرف على الأقل.');
+        if(password.length<8) throw new Error('Your new password must contain at least 8 characters.');
         if(password!==confirmPassword) throw new Error('The passwords do not match.');
         const {error} = await supabase.auth.updateUser({password});
         if(error) throw error;
         setPassword(''); setConfirmPassword(''); setAuthOpen(false); setAuthMode('login');
-        setMessage('تم تحديث كلمة المرور بنجاح. يمكنك تسجيل الدخول بكلمة المرور الجديدة.');
+        setMessage('Your password has been updated. You can now sign in with your new password.');
         return;
       }
       if (authMode==='signup') {
         const normalizedEmail=normalizeEmail(email);
-        if(password.length<8)throw new Error('كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.');
+        if(password.length<8)throw new Error('Your password must contain at least 8 characters.');
         const {data,error} = await supabase.auth.signUp({email:normalizedEmail,password,options:{data:{username:username.trim()}}});
         if(error) throw error;
         if(data.session) setMessage('Account created successfully.');
