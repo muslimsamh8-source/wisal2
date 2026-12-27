@@ -117,47 +117,87 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   }
 
   async function prepareReelVideo(file) {
-    if(!videoDuration || (trimStart<=0 && trimEnd>=videoDuration-0.1 && playbackSpeed===1)) return file;
+    const hasEdits=trimStart>0.05||trimEnd<videoDuration-0.1||playbackSpeed!==1||
+      selectedFilter!=='none'||overlayText.trim()||cropMode!=='cover'||editorRotation!==0||editorMirror;
+    if(!hasEdits) return file;
     if(trimEnd<=trimStart) throw new Error('Choose a valid Reel trim range.');
+    if(!window.MediaRecorder) throw new Error('Video export is not supported in this browser. Try Chrome on Android.');
     const video=document.createElement('video');
     const source=URL.createObjectURL(file);
-    video.src=source;video.playsInline=true;video.preload='auto';
-    let stream;
-    let stopAtEnd;
-    let exportTimer;
+    video.src=source;video.playsInline=true;video.preload='auto';video.volume=videoVolume;video.muted=videoVolume===0;
+    const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
+    const ctx=canvas.getContext('2d');
+    if(!ctx) throw new Error('Could not start the video editor on this device.');
+    let sourceStream=null,outputStream=null,raf=0,exportTimer=null,stopAtEnd=null;
     try {
-      // Request playback immediately while the user's Share tap is still active.
-      // Waiting for metadata/seek first can lose the browser's transient user activation.
-      const metadataReady=new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Could not read this video.'))});
-      const playback=video.play();
-      await metadataReady;
-      const capture=video.captureStream||video.mozCaptureStream;
-      if(!capture||!window.MediaRecorder) throw new Error('Video trimming is not supported in this browser. Try Chrome on Android.');
-      video.playbackRate=playbackSpeed;
-      await playback;
+      await new Promise((resolve,reject)=>{
+        video.onloadedmetadata=resolve;
+        video.onerror=()=>reject(new Error('Could not read this video. Try an MP4 or WebM clip.'));
+      });
+      if(!canvas.captureStream) throw new Error('Edited video export is not supported in this browser. Try the latest Chrome.');
       video.currentTime=trimStart;
-      await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Could not seek in this video.'))});
-      stream=capture.call(video);
-      const mimeType=MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')?'video/webm;codecs=vp9,opus':'video/webm';
-      const recorder=new MediaRecorder(stream,MediaRecorder.isTypeSupported(mimeType)?{mimeType}:undefined);
+      await new Promise((resolve,reject)=>{
+        if(Math.abs(video.currentTime-trimStart)<0.02){resolve();return;}
+        video.onseeked=resolve;video.onerror=()=>reject(new Error('Could not seek in this video.'));
+      });
+      const mimeType=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
+      if(!mimeType) throw new Error('This browser cannot encode the edited video. Try the latest Chrome.');
+      outputStream=canvas.captureStream(30);
+      const capture=video.captureStream||video.mozCaptureStream;
+      if(capture){
+        sourceStream=capture.call(video);
+        sourceStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));
+      }
+      const recorder=new MediaRecorder(outputStream,{mimeType});
       const chunks=[];
       const finished=new Promise((resolve,reject)=>{
-        recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data)};
-        recorder.onerror=()=>reject(new Error('Reel export failed. Try a shorter clip.'));
-        recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||'video/webm'}));
+        recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);};
+        recorder.onerror=()=>reject(new Error('Video export failed. Try a shorter clip.'));
+        recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||mimeType}));
       });
-      stopAtEnd=()=>{if(video.currentTime>=trimEnd&&recorder.state==='recording'){video.pause();recorder.stop();}};
-      recorder.start(250);
+      const drawFrame=()=>{
+        if(video.readyState>=2&&video.videoWidth&&video.videoHeight){
+          const width=canvas.width,height=canvas.height,rotation=((editorRotation%360)+360)%360;
+          ctx.save();ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);
+          ctx.translate(width/2,height/2);ctx.rotate(rotation*Math.PI/180);ctx.scale(editorMirror?-1:1,1);
+          ctx.filter=editorFilters[selectedFilter]||'none';
+          const viewW=rotation%180===0?width:height,viewH=rotation%180===0?height:width;
+          const scale=(cropMode==='contain'?Math.min:Math.max)(viewW/video.videoWidth,viewH/video.videoHeight);
+          const drawW=video.videoWidth*scale,drawH=video.videoHeight*scale;
+          ctx.drawImage(video,-drawW/2,-drawH/2,drawW,drawH);ctx.restore();
+          if(overlayText.trim()){
+            ctx.save();ctx.filter='none';ctx.fillStyle=textColor;ctx.textAlign='center';ctx.textBaseline='middle';
+            ctx.font='800 54px system-ui, sans-serif';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=10;ctx.shadowOffsetY=3;
+            const lines=[];let line='';
+            overlayText.split(/\s+/).forEach(word=>{const test=line?line+' '+word:word;if(ctx.measureText(test).width>width*.82&&line){lines.push(line);line=word;}else line=test;});
+            if(line)lines.push(line);
+            const lineHeight=64,totalHeight=lines.length*lineHeight;
+            const y=textPosition==='top'?height*.16+totalHeight/2:textPosition==='bottom'?height*.84-totalHeight/2:height/2;
+            lines.forEach((text,index)=>ctx.fillText(text,width/2,y+(index-(lines.length-1)/2)*lineHeight,width*.84));
+            ctx.restore();
+          }
+        }
+        if(recorder.state==='recording')raf=requestAnimationFrame(drawFrame);
+      };
+      stopAtEnd=()=>{
+        if(video.currentTime>=trimEnd-0.04&&recorder.state==='recording'){
+          video.pause();cancelAnimationFrame(raf);recorder.stop();
+        }
+      };
       video.addEventListener('timeupdate',stopAtEnd);
-      const blob=await Promise.race([finished,new Promise((_,reject)=>{exportTimer=setTimeout(()=>reject(new Error('Reel export took too long. Try a shorter clip.')),180000)})]);
-      if(!blob.size) throw new Error('The edited Reel is empty.');
+      video.addEventListener('ended',stopAtEnd);
+      recorder.start(250);raf=requestAnimationFrame(drawFrame);
+      video.playbackRate=playbackSpeed;
+      await video.play();
+      exportTimer=setTimeout(()=>{if(recorder.state==='recording'){video.pause();recorder.stop();}},180000);
+      const blob=await finished;
+      if(!blob.size) throw new Error('The edited Reel is empty. Try another clip.');
       const baseName=file.name.slice(0,file.name.lastIndexOf('.')>0?file.name.lastIndexOf('.'):file.name.length);
-      return new File([blob],baseName+'-trimmed.webm',{type:blob.type||'video/webm'});
+      return new File([blob],baseName+'-edited.webm',{type:blob.type||'video/webm'});
     } finally {
-      clearTimeout(exportTimer);
-      if(stopAtEnd) video.removeEventListener('timeupdate',stopAtEnd);
-      video.pause();
-      stream?.getTracks().forEach(track=>track.stop());
+      clearTimeout(exportTimer);cancelAnimationFrame(raf);
+      if(stopAtEnd){video.removeEventListener('timeupdate',stopAtEnd);video.removeEventListener('ended',stopAtEnd);}
+      video.pause();sourceStream?.getTracks().forEach(track=>track.stop());outputStream?.getTracks().forEach(track=>track.stop());
       URL.revokeObjectURL(source);
     }
   }
