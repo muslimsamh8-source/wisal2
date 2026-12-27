@@ -1104,3 +1104,71 @@ button:focus-visible,a:focus-visible{outline:2px solid #159a91;outline-offset:3p
  .post-card .post-header{padding:13px 13px 8px}
  .mobile-nav{background:rgba(255,255,255,.97)}
 }
+
+
+/* Wisal visual refresh — editorial social layout */
+:root{
+  color:#20262b;background:#f3f5f4;
+  --ink:#20262b;--muted:#7d8988;--line:#e5eae7;--card:#ffffff;
+  --purple:#287d70;--purple-dark:#1f655b;
+}
+body{background:#f3f5f4;color:#20262b}
+.app-shell{background:#f3f5f4}
+.topbar{height:72px;background:rgba(255,255,255,.94);border-bottom:1px solid #e4e9e6;box-shadow:0 4px 22px #172d2508;backdrop-filter:blur(16px)}
+.brand{font-size:24px;letter-spacing:-.7px;color:#202b2a}
+.brand-mark{border-radius:13px;background:linear-gradient(145deg,#398f80,#1f655b);box-shadow:0 6px 15px #287d702b}
+.top-search{background:#f3f6f4;border:1px solid #e8eeea;border-radius:999px;height:42px}
+.top-search:focus-within{border-color:#9fc9bd;box-shadow:0 0 0 3px #287d7012}
+.top-search input{color:#263331}
+.layout{max-width:1320px;grid-template-columns:224px minmax(0,650px) 292px;gap:26px;margin:26px auto}
+.sidebar{top:96px}
+.sidebar nav{gap:6px}
+.nav-item{border-radius:12px;padding:13px 15px;color:#697674;transition:background .18s ease,color .18s ease,transform .18s ease}
+.nav-item:hover{background:#e8f1ed;color:#287d70;transform:translateX(-2px)}
+.nav-item.active{background:#e3f0eb;color:#216b5f;font-weight:700}
+.sidebar-note{background:linear-gradient(145deg,#e6f1ec,#f4f8f5);border:1px solid #dce9e2;border-radius:17px}
+.note-spark,.eyebrow{color:#287d70}
+.welcome-row h1{color:#202b2a;font-size:26px}
+.welcome-orb{background:linear-gradient(145deg,#dceee7,#edf5f1);color:#287d70;border-radius:20px}
+.stories-card,.composer-card,.post-card,.profile-summary,.suggestions,.page-panel,.reel-upload-card{background:#fff;border:1px solid #e6ebe8;border-radius:19px;box-shadow:0 8px 28px #1b342a08}
+.stories-card,.composer-card,.post-card{padding:19px 20px}
+.story-ring{background:linear-gradient(135deg,#e6b987,#398f80,#80b7a5)}
+.story-ring span{background:#f0f5f2;color:#287d70}
+.story-ring.own{background:#dfe9e4}
+.story-ring.own span{color:#287d70}
+.btn-primary{background:#287d70;color:#fff;box-shadow:0 5px 14px #287d7024;border-radius:11px}
+.btn-primary:hover{background:#1f655b}
+.btn-outline{border-color:#cfe1d9;color:#287d70}
+.post-card{margin-bottom:17px;transition:box-shadow .2s ease,border-color .2s ease}
+.post-card:hover{border-color:#d6e5de;box-shadow:0 12px 32px #1b342a0d}
+.post-content{color:#303c39;font-size:14px;line-height:1.95}
+.post-stats{border-color:#edf0ee;color:#89938f}
+.action{border-radius:9px;padding:7px 9px;transition:background .18s ease,color .18s ease}
+.action:hover{background:#edf5f1;color:#287d70}
+.action.liked{color:#dc6482}
+.avatar{background:linear-gradient(145deg,#e4f0e9,#d3e5dc);color:#287d70}
+.avatar.ring{outline-color:#398f80}
+.summary-cover{background:radial-gradient(circle at 75% 20%,#a9d3c3 0 9%,transparent 10%),linear-gradient(115deg,#dcece4,#f1f6f2 55%,#c9e1d6)}
+.suggestions{padding:18px}
+.suggestion>button{color:#287d70}
+.empty-state,.loading-card{background:#fff;border:1px solid #e6ebe8;border-radius:18px}
+input:focus,textarea:focus{outline-color:#9fc9bd}
+.toast{border-radius:13px}
+@media(max-width:1050px){.layout{grid-template-columns:190px minmax(0,1fr);gap:18px}.right-column{display:none}}
+@media(max-width:700px){
+  body,.app-shell{background:#f3f5f4}
+  .topbar{height:62px;padding:0 14px}
+  .brand{font-size:21px}
+  .brand-mark{width:34px;height:34px;border-radius:11px}
+  .top-search{width:min(44vw,220px);height:38px;padding:0 10px}
+  .top-search button{display:none}
+  .layout{display:block;margin:12px auto 82px;padding:0 12px}
+  .sidebar{display:none}
+  .feed-column{width:100%}
+  .welcome-row{padding:7px 3px 16px}
+  .welcome-row h1{font-size:22px}
+  .welcome-orb{width:49px;height:49px;border-radius:17px;font-size:25px}
+  .stories-card,.composer-card,.post-card{border-radius:16px;padding:15px;margin-bottom:13px}
+  .stories-list{gap:14px}
+  .mobile-nav{background:rgba(255,255,255,.96);border-top:1px solid #e3e9e5;box-shadow:0 -6px 22px #172d250c;backdrop-filter:blur(14px)}
+}
