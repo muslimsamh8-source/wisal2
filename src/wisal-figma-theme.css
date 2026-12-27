@@ -207,7 +207,6 @@ input,textarea{direction:auto;text-align:start}
   border-radius:50%;font-size:22px;background:#ffffff20;
   border:1px solid #ffffff70;box-shadow:none;color:#fff;backdrop-filter:blur(12px)
 }
-.reels-page .reel-create-wrap>.btn:has(+ .reel-creator){display:none}
 .reels-page .reel-creator{
   position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
   width:min(92vw,460px);max-height:82dvh;overflow:auto;z-index:30;
