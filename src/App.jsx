@@ -235,12 +235,12 @@ function WisalAIView({session,onRequireAuth}) {
   }finally{setSending(false);}
  }
  return <section className="wisal-ai-page">
-  <header className="wisal-ai-header"><div className="wisal-ai-mark">✦</div><div><span className="eyebrow">YOUR SMART COMPANION</span><h2>Wisal AI</h2><p>مساعدك الذكي داخل وصال</p></div><span className="wisal-ai-status"><i/> AI</span></header>
-  {!session?.user&&<div className="wisal-ai-login"><b>سجّل الدخول لاستخدام Wisal AI</b><button className="btn btn-primary" onClick={onRequireAuth}>Log in</button></div>}
+  <header className="wisal-ai-header"><div className="wisal-ai-mark">✦</div><div><span className="eyebrow">YOUR SMART COMPANION</span><h2>Wisal AI</h2><p>Your intelligent companion on Wisal</p></div><span className="wisal-ai-status"><i/> AI</span></header>
+  {!session?.user&&<div className="wisal-ai-login"><b>Sign in to use Wisal AI</b><button className="btn btn-primary" onClick={onRequireAuth}>Log in</button></div>}
   <div className="wisal-ai-chat" aria-live="polite">{messages.map((m,i)=><article key={i} className={'wisal-ai-message '+(m.role==='user'?'mine':'assistant')}><span className="wisal-ai-avatar">{m.role==='user'?'You':'✦'}</span><div><small>{m.role==='user'?'You':'Wisal AI'}</small><p>{m.content}</p></div></article>)}{sending&&<article className="wisal-ai-message assistant"><span className="wisal-ai-avatar">✦</span><div><small>Wisal AI</small><p className="wisal-ai-typing">Thinking<span>…</span></p></div></article>}<div ref={endRef}/></div>
   {error&&<div className="wisal-ai-error" role="alert">{error}</div>}
-  <form className="wisal-ai-composer" onSubmit={sendMessage}><textarea value={draft} onChange={e=>setDraft(e.target.value)} placeholder="اكتب رسالتك إلى Wisal AI…" rows="1" maxLength="4000" disabled={!session?.user||sending}/><button type="submit" disabled={!session?.user||!draft.trim()||sending} aria-label="Send message">➤</button></form>
-  <p className="wisal-ai-disclaimer">قد يخطئ الذكاء الاصطناعي أحياناً؛ راجع المعلومات المهمة.</p>
+  <form className="wisal-ai-composer" onSubmit={sendMessage}><textarea value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Message Wisal AI…" rows="1" maxLength="4000" disabled={!session?.user||sending}/><button type="submit" disabled={!session?.user||!draft.trim()||sending} aria-label="Send message">➤</button></form>
+  <p className="wisal-ai-disclaimer">AI can make mistakes. Please verify important information.</p>
  </section>;
 }
 function MessagesView({people,conversations,selected,items,draft,setDraft,onSelect,onSend,me,callerName,onIncomingCallChange,onCallUiChange,onCallAccepted}) {
