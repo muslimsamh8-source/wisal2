@@ -1267,3 +1267,40 @@ input:focus,textarea:focus{outline-color:#9fc9bd}
   .tiktok-tool-panel .creator-caption-label textarea{min-height:44px}
   .editor-text-overlay{font-size:20px}
 }
+
+
+/* Editor interaction and pro controls */
+.tiktok-editor button,.tiktok-editor input,.tiktok-editor textarea,.tiktok-editor label{
+  pointer-events:auto;touch-action:manipulation
+}
+.tiktok-editor .tiktok-tool-rail{position:relative;z-index:2}
+.tiktok-editor .tiktok-tool-rail button{
+  cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent
+}
+.tiktok-editor .tiktok-tool-rail button:active,
+.tiktok-editor .editor-choice-row button:active,
+.tiktok-editor .editor-transport button:active{transform:scale(.96)}
+.editor-transport{display:flex;align-items:center;gap:7px;margin:0 0 9px}
+.editor-transport button{
+  border:1px solid #ffffff24;border-radius:8px;padding:7px 10px;
+  background:#252830;color:#fff;font-size:10px;cursor:pointer
+}
+.editor-transport span{margin-left:auto;color:#aeb4bc;font-size:9px;font-variant-numeric:tabular-nums}
+.editor-text-overlay.position-top{top:12%;transform:none}
+.editor-text-overlay.position-center{top:50%;transform:translateY(-50%)}
+.editor-text-overlay.position-bottom{top:auto;bottom:12%;transform:none}
+.tiktok-picker{width:calc(100% - 36px);max-width:560px;min-height:260px;align-self:center;margin:auto;color:#fff!important}
+.tiktok-picker:active{border-color:#26988d;background:#20262a}
+.tiktok-editor .editor-choice-row button{cursor:pointer;min-height:36px}
+.tiktok-editor .editor-tool-content button:focus-visible,
+.tiktok-editor .editor-transport button:focus-visible,
+.tiktok-editor .tiktok-tool-rail button:focus-visible{outline:2px solid #53c9bd;outline-offset:2px}
+.tiktok-editor .creator-share{cursor:pointer}
+.tiktok-editor .creator-share:disabled{cursor:not-allowed;opacity:.5}
+@media(max-width:700px){
+  .editor-transport{gap:5px}
+  .editor-transport button{padding:7px 8px}
+  .editor-transport span{font-size:8px}
+  .tiktok-editor .tiktok-tool-rail{z-index:3}
+  .tiktok-picker{width:calc(100% - 24px);min-height:230px}
+}
