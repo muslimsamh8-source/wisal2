@@ -110,17 +110,23 @@ function ReelsView({session,onMessage,onRequireAuth,startInCreator=false}) {
         video.onloadedmetadata=resolve;
         video.onerror=()=>reject(new Error('Could not read this video.'));
       });
-      const playback=video.play();
+      const initialPlayback=video.play();
       await metadataReady;
       const capture=video.captureStream||video.mozCaptureStream;
       if(!capture||!window.MediaRecorder) throw new Error('Video editing export is not supported in this browser. Try Chrome on Android.');
-      await playback;
-      const seeked=new Promise((resolve,reject)=>{
-        video.addEventListener('seeked',resolve,{once:true});
-        video.addEventListener('error',()=>reject(new Error('Could not seek in this video.')),{once:true});
-      });
-      video.currentTime=trimStart;
-      await seeked;
+      await initialPlayback;
+      video.pause();
+
+      // A seek to the current timestamp may not emit "seeked" in every browser.
+      if(Math.abs(video.currentTime-trimStart)>0.05){
+        const seeked=new Promise((resolve,reject)=>{
+          video.addEventListener('seeked',resolve,{once:true});
+          video.addEventListener('error',()=>reject(new Error('Could not seek in this video.')),{once:true});
+        });
+        video.currentTime=trimStart;
+        await seeked;
+      }
+
       sourceStream=capture.call(video);
       const canvas=document.createElement('canvas');
       const sourceWidth=video.videoWidth||720,sourceHeight=video.videoHeight||1280;
@@ -131,6 +137,7 @@ function ReelsView({session,onMessage,onRequireAuth,startInCreator=false}) {
       if(!context||!canvas.captureStream) throw new Error('Visual editing export is not supported in this browser.');
       outputStream=canvas.captureStream(30);
       sourceStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));
+
       const drawFrame=()=>{
         if(video.readyState>=2){
           context.save();
@@ -153,6 +160,7 @@ function ReelsView({session,onMessage,onRequireAuth,startInCreator=false}) {
         }
         if(!video.paused&&!video.ended) animationFrame=requestAnimationFrame(drawFrame);
       };
+
       const mimeCandidates=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
       const mimeType=typeof MediaRecorder.isTypeSupported==='function'?mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type)):undefined;
       recorder=new MediaRecorder(outputStream,mimeType?{mimeType}:undefined);
@@ -162,17 +170,30 @@ function ReelsView({session,onMessage,onRequireAuth,startInCreator=false}) {
         recorder.onerror=()=>reject(new Error('Reel export failed. Try a shorter clip.'));
         recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||'video/webm'}));
       });
-      const stopAtEnd=()=>{if(recorder?.state==='recording'){video.pause();cancelAnimationFrame(animationFrame);recorder.stop();}};
-      recorder.start(250);
+      const stopAtEnd=()=>{
+        if(recorder?.state==='recording'){
+          video.pause();
+          cancelAnimationFrame(animationFrame);
+          recorder.stop();
+        }
+      };
       video.addEventListener('timeupdate',()=>{if(video.currentTime>=trimEnd)stopAtEnd();});
       video.addEventListener('ended',stopAtEnd,{once:true});
+      recorder.start(250);
+      // Begin playback only after the recorder and stop listeners are ready.
+      await video.play();
       drawFrame();
-      const blob=await Promise.race([finished,new Promise((_,reject)=>{exportTimer=setTimeout(()=>reject(new Error('Reel export took too long. Try a shorter clip.')),180000);})]);
+
+      const blob=await Promise.race([
+        finished,
+        new Promise((_,reject)=>{exportTimer=setTimeout(()=>reject(new Error('Reel export took too long. Try a shorter clip.')),180000);})
+      ]);
       if(!blob.size)throw new Error('The edited Reel is empty.');
       const baseName=file.name.slice(0,file.name.lastIndexOf('.')>0?file.name.lastIndexOf('.'):file.name.length);
       return new File([blob],baseName+'-edited.webm',{type:blob.type||'video/webm'});
     } finally {
       clearTimeout(exportTimer);cancelAnimationFrame(animationFrame);video.pause();
+      if(recorder?.state==='recording')recorder.stop();
       sourceStream?.getTracks().forEach(track=>track.stop());
       outputStream?.getTracks().forEach(track=>track.stop());
       URL.revokeObjectURL(source);
