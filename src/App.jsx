@@ -32,13 +32,15 @@ function ReelsView({session,onMessage,onRequireAuth,startInCreator=false}) {
   const [videoDuration,setVideoDuration] = useState(0);
   const [trimStart,setTrimStart] = useState(0);
   const [trimEnd,setTrimEnd] = useState(0);
-  const [showUpload,setShowUpload] = useState(startInCreator);
+  const [showUpload,setShowUpload] = useState(startInCreator && !!session?.user);
   const [commentText,setCommentText] = useState({});
   const [openComments,setOpenComments] = useState(null);
   const [busyLike,setBusyLike] = useState({});
   const [muted,setMuted] = useState(true);
   const feedRef = useRef(null);
   const videoRefs = useRef({});
+
+  useEffect(()=>{if(startInCreator&&session?.user)setShowUpload(true);},[startInCreator,session?.user?.id]);
 
   async function loadReels() {
     setLoading(true);
