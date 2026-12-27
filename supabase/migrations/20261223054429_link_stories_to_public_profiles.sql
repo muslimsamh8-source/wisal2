@@ -1,0 +1,1 @@
+alter table public.stories drop constraint if exists stories_user_id_fkey; alter table public.stories add constraint stories_user_id_fkey foreign key (user_id) references public.profiles(id) on delete cascade;
