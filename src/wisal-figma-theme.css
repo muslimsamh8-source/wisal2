@@ -283,3 +283,27 @@ input,textarea{direction:auto;text-align:start}
   .reels-page .reel-caption{left:14px;right:82px;bottom:calc(24px + env(safe-area-inset-bottom))}
   .reels-page .reel-actions{right:9px;bottom:calc(88px + env(safe-area-inset-bottom));gap:17px}
 }
+
+
+/* Native-feeling vertical swipe and snap behavior */
+.reels-page .reels-feed{
+  scroll-snap-type:y mandatory;
+  scroll-snap-stop:always;
+  scroll-behavior:smooth;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+  touch-action:pan-y;
+  scrollbar-width:none;
+}
+.reels-page .reel-card{
+  scroll-snap-align:start;
+  scroll-snap-stop:always;
+  contain:layout paint;
+}
+.reels-page .reel-card>video{
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+}
+@media(prefers-reduced-motion:reduce){
+  .reels-page .reels-feed{scroll-behavior:auto}
+}
