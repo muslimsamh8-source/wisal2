@@ -90,3 +90,31 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .community-card{padding:15px}
  .communities-empty{padding:34px 16px}
 }
+
+
+/* Dedicated creator-first video studio */
+.creator-studio-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:4px}
+.creator-studio-top button{border:0;background:#edf4f1;color:#397e75;border-radius:999px;padding:8px 13px;font-size:11px;font-weight:700}
+.creator-studio-top span{font-size:9px;letter-spacing:.18em;color:#8a9993;font-weight:800}
+.reel-create-wrap{width:100%;max-width:520px;margin:0 auto}
+.reel-creator{width:100%;box-sizing:border-box;background:#fff;border:1px solid #e6eeea;border-radius:20px;padding:20px;box-shadow:0 12px 34px rgba(27,48,42,.07)}
+.creator-step-head{padding:4px 2px 8px}
+.creator-picker{min-height:250px;border-radius:18px;background:linear-gradient(145deg,#f5faf7,#edf5f1);border-color:#c9ded4}
+.creator-video-preview{width:min(100%,340px);margin:0 auto;border-radius:18px;background:#111}
+.creator-video-preview video{max-height:min(58dvh,620px);aspect-ratio:9/16;object-fit:contain}
+.media-editor-section-title{font-size:13px;font-weight:800;color:#253633;margin-top:4px}
+.media-editor-note{font-size:11px;line-height:1.6;color:#7d8986}
+.media-trim-times{background:#f8fbf9;border:1px solid #edf2ef;border-radius:14px;padding:13px}
+.creator-caption-label textarea{background:#fafcfb;border-color:#e5ece8;min-height:88px}
+.creator-share{width:100%;min-height:46px;border-radius:12px}
+.creator-caption-count{margin-top:-6px}
+.creator-login-prompt{max-width:430px;margin:30px auto;padding:30px 22px;text-align:center;background:#fff;border:1px solid #e9eeec;border-radius:18px}
+.creator-login-prompt h2{font-size:20px;color:#253633;margin:0 0 8px}
+.creator-login-prompt p{font-size:12px;color:#7d8986;line-height:1.7;margin:0 0 18px}
+@media(max-width:700px){
+ .reel-create-wrap{max-width:none}
+ .reel-creator{padding:15px}
+ .creator-picker{min-height:220px}
+ .creator-video-preview video{max-height:52dvh}
+ .creator-studio-top{padding-bottom:6px}
+}
