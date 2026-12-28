@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wisal-shell-v8';
+const CACHE_NAME = 'wisal-shell-v9';
 const BASE_URL = self.registration.scope;
 
 async function cacheAppShell(cache, request, response) {
