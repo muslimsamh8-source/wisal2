@@ -2645,3 +2645,108 @@ button.btn-primary{box-shadow:0 3px 10px rgba(29,78,216,.16)!important}
   .messages-persistent-host .wa-list-tabs{margin-inline:12px;margin-bottom:11px}
   .messages-persistent-host .wa-list-tabs button{min-height:42px}
 }
+
+
+/* Messages color direction: deep navy + slate blue + vivid selected blue */
+.messages-persistent-host .wa-layout{
+  background:#203D5E;border-color:#294B70;
+  box-shadow:0 14px 38px rgba(8,24,45,.22);
+}
+.messages-persistent-host .wa-sidebar{
+  background:#294866;border-right-color:#203D5E;
+}
+.messages-persistent-host .wa-sidebar-head{
+  background:#193653;
+}
+.messages-persistent-host .wa-kicker{color:#9FC5EC}
+.messages-persistent-host .wa-sidebar-head h2{color:#F7FAFF}
+.messages-persistent-host .wa-new-chat{
+  background:#315F91;border-color:#477BAE;color:#F8FBFF;
+}
+.messages-persistent-host .wa-list-tabs{
+  background:#1E3A59;border-color:#365777;
+}
+.messages-persistent-host .wa-list-tabs button{color:#B8CBE0}
+.messages-persistent-host .wa-list-tabs button.active{
+  background:#3979B8;color:#fff;box-shadow:0 3px 10px rgba(7,22,40,.25);
+}
+.messages-persistent-host .wa-list-tabs button:not(.active) span{
+  background:#355D83;color:#E7F1FC;
+}
+.messages-persistent-host .wa-search{
+  background:#203D5B;border-color:#42617F;color:#B7CBE0;
+}
+.messages-persistent-host .wa-search input{color:#F5F8FC}
+.messages-persistent-host .wa-search input::placeholder{color:#A9BED4}
+.messages-persistent-host .wa-chat-list{background:#294866}
+.messages-persistent-host .wa-chat-row{
+  background:#294866;color:#F5F8FC;border-bottom:1px solid rgba(177,204,231,.09);
+  border-radius:0;margin:0;padding:14px 12px;min-height:88px;
+}
+.messages-persistent-host .wa-chat-row:hover{background:#315574}
+.messages-persistent-host .wa-chat-row.active{
+  background:#3979B8;box-shadow:inset 4px 0 0 #9CCBFA;
+}
+.messages-persistent-host .wa-chat-info b{color:#F7FAFF;font-size:14px}
+.messages-persistent-host .wa-chat-info small,
+.messages-persistent-host .wa-chat-row>time{color:#B6C9DD}
+.messages-persistent-host .wa-call-person-icon{
+  background:#315F91;border-color:#4D80AD;color:#F4F9FF;
+}
+.messages-persistent-host .wa-people{
+  background:#203D5B;border-color:#42617F;color:#F4F8FD;
+}
+.messages-persistent-host .wa-people>b{color:#B9D9F8}
+.messages-persistent-host .wa-people>button{color:#F5F8FC}
+.messages-persistent-host .wa-people>button:hover{background:#315574}
+.messages-persistent-host .wa-chat-pane{background:#203D5E}
+.messages-persistent-host .wa-chat-head{
+  background:#193653;border-bottom-color:#345574;
+}
+.messages-persistent-host .wa-chat-head b{color:#F7FAFF}
+.messages-persistent-host .wa-chat-head small{color:#B5C9DE}
+.messages-persistent-host .wa-back{color:#D9EBFC}
+.messages-persistent-host .wa-call-actions button{
+  background:#315F91;border-color:#477BAE;color:#F8FBFF;
+}
+.messages-persistent-host .wa-message-area{background:#203D5E}
+.messages-persistent-host .wa-message{
+  background:#315574;border-color:#416889;color:#F5F8FC;
+}
+.messages-persistent-host .wa-message.mine{
+  background:#3979B8;border-color:#5595CF;color:#fff;
+}
+.messages-persistent-host .wa-message time{color:#D1E2F2}
+.messages-persistent-host .wa-compose{
+  background:#193653;border-top-color:#345574;
+}
+.messages-persistent-host .wa-compose input{
+  background:#294866;border-color:#42617F;color:#F7FAFF;
+}
+.messages-persistent-host .wa-compose input::placeholder{color:#B3C7DC}
+.messages-persistent-host .wa-compose button{
+  background:#3979B8;color:#fff;
+}
+.messages-persistent-host .wa-welcome{background:#203D5E;color:#F5F8FC}
+.messages-persistent-host .wa-welcome h2{color:#F7FAFF}
+.messages-persistent-host .wa-welcome p{color:#C0D1E2}
+.messages-persistent-host .wa-welcome button{
+  background:#3979B8;color:#fff;
+}
+.messages-persistent-host .wa-list-empty,
+.messages-persistent-host .wa-first-message{color:#C0D1E2}
+.messages-persistent-host .wisal-call-panel{
+  background:#193653;color:#F7FAFF;border-color:#345574;
+}
+.messages-persistent-host .wisal-call-panel>span{color:#C0D1E2}
+.messages-persistent-host .wisal-call-controls button:not(.decline):not(.accept){
+  background:#315F91;color:#fff;border-color:#477BAE;
+}
+.messages-persistent-host .wa-sidebar button:focus-visible,
+.messages-persistent-host .wa-chat-pane button:focus-visible,
+.messages-persistent-host .wa-chat-pane input:focus-visible{
+  outline:3px solid #9CCBFA;outline-offset:2px;
+}
+@media(max-width:700px){
+  .messages-persistent-host .wa-chat-row{min-height:84px}
+}
