@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabase';
-import { buildEditorFilter, createTimelineClip, getTextKeyframeValues, isTextLayerVisible, moveTimelineClip, removeTimelineClip, upsertTextKeyframe } from './editorTimeline';
+import { buildEditorFilter, createTimelineClip, getTextKeyframeValues, isOverlayVisible, isTextLayerVisible, moveTimelineClip, removeTimelineClip, upsertTextKeyframe } from './editorTimeline';
 
 const initials = (name='') => name.trim().slice(0,1) || 'W';
 const authRedirectUrl = () => new URL(import.meta.env.BASE_URL || '/', window.location.origin).toString();
@@ -42,6 +42,8 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const [textLayers,setTextLayers] = useState([]);
   const [activeTextLayerId,setActiveTextLayerId] = useState(null);
   const [keyframeStatus,setKeyframeStatus] = useState('');
+  const [stickerLayers,setStickerLayers] = useState([]);
+  const [activeStickerId,setActiveStickerId] = useState(null);
   const [selectedFilter,setSelectedFilter] = useState('none');
   const [colorAdjustments,setColorAdjustments] = useState({brightness:1,contrast:1,saturation:1,warmth:0});
   const [transitionDuration,setTransitionDuration] = useState(0.35);
@@ -165,6 +167,8 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     return {
       textLayers:textLayers.map(layer=>({...layer})),
       activeTextLayerId,
+      stickerLayers:stickerLayers.map(layer=>({...layer})),
+      activeStickerId,
       clipSegments:clipSegments.map(segment=>({...segment})),
       activeSegmentId,
       trimStart,
@@ -179,6 +183,8 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   function restoreEditorSnapshot(snapshot) {
     setTextLayers(snapshot.textLayers.map(layer=>({...layer})));
     setActiveTextLayerId(snapshot.activeTextLayerId);
+    setStickerLayers((snapshot.stickerLayers||[]).map(layer=>({...layer})));
+    setActiveStickerId(snapshot.activeStickerId??null);
     setClipSegments(snapshot.clipSegments.map(segment=>({...segment})));
     setActiveSegmentId(snapshot.activeSegmentId);
     setTrimStart(snapshot.trimStart);
@@ -199,7 +205,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   }
 
   function resetEditor() {
-    setEditorTool('trim');setOverlayText('');setTextLayers([]);setActiveTextLayerId(null);setSelectedFilter('none');setColorAdjustments({brightness:1,contrast:1,saturation:1,warmth:0});setPlaybackSpeed(1);setCropMode('cover');setVideoVolume(1);setEditorRotation(0);setEditorMirror(false);setTextPosition('center');setTextColor('#ffffff');setTrimStart(0);setTrimEnd(videoDuration);
+    setEditorTool('trim');setOverlayText('');setTextLayers([]);setActiveTextLayerId(null);setStickerLayers([]);setActiveStickerId(null);setSelectedFilter('none');setColorAdjustments({brightness:1,contrast:1,saturation:1,warmth:0});setPlaybackSpeed(1);setCropMode('cover');setVideoVolume(1);setEditorRotation(0);setEditorMirror(false);setTextPosition('center');setTextColor('#ffffff');setTrimStart(0);setTrimEnd(videoDuration);
     if(creatorVideoRef.current){creatorVideoRef.current.playbackRate=1;creatorVideoRef.current.volume=1;creatorVideoRef.current.pause();}
     setEditorPlaying(false);setClipSegments(videoDuration?[{id:1,start:0,end:videoDuration}]:[]);setActiveSegmentId(1);setMusicFile(null);setMusicPreviewUrl('');setMusicVolume(.8);setPlayhead(0);
   }
@@ -212,6 +218,15 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     setTextLayers(items=>[...items,layer]);setActiveTextLayerId(id);setEditorTool('text');
   }
   function updateTextLayer(id,patch) { rememberEditorChange();setTextLayers(items=>items.map(layer=>layer.id===id?{...layer,...patch}:layer)); }
+  function addSticker(emoji) {
+    rememberEditorChange();
+    const id=Date.now()+Math.random();
+    const start=Math.max(0,Math.min(playhead,Math.max(0,videoDuration-.5)));
+    const layer={id,clipId:activeTimelineClipId||'single',emoji,start,end:Math.max(start+.5,videoDuration||start+3),x:50,y:50,size:76,rotation:0};
+    setStickerLayers(items=>[...items,layer]);setActiveStickerId(id);
+  }
+  function updateSticker(id,patch) { rememberEditorChange();setStickerLayers(items=>items.map(layer=>layer.id===id?{...layer,...patch}:layer)); }
+
   function addTextKeyframe(layer) {
     if(!layer)return;
     rememberEditorChange();
@@ -389,6 +404,12 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
             wrapped.forEach((value,index)=>ctx.fillText(value,0,(index-(wrapped.length-1)/2)*lineHeight,width*.84));
             ctx.restore();
           });
+          stickerLayers.filter(layer=>isOverlayVisible(layer,activeExportClipId,video.currentTime)).forEach(layer=>{
+            ctx.save();ctx.filter='none';ctx.globalAlpha=1;ctx.textAlign='center';ctx.textBaseline='middle';
+            ctx.font=`${layer.size*1.25}px system-ui, sans-serif`;
+            ctx.translate(width*layer.x/100,height*layer.y/100);ctx.rotate((layer.rotation||0)*Math.PI/180);
+            ctx.fillText(layer.emoji,0,0);ctx.restore();
+          });
           if(transitionDuration>0&&transitionStyle==='fade'&&activeExportJob){
             const blackOpacity=1-fadeProgress;
             if(blackOpacity>0){ctx.save();ctx.fillStyle=`rgba(0,0,0,${blackOpacity})`;ctx.fillRect(0,0,width,height);ctx.restore();}
@@ -532,7 +553,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
                   onLoadedMetadata={e=>{const duration=e.currentTarget.duration||0;setVideoDuration(duration);setTrimStart(0);setTrimEnd(duration);setClipSegments([{id:1,start:0,end:duration}]);setActiveSegmentId(1);e.currentTarget.playbackRate=playbackSpeed;e.currentTarget.volume=videoVolume}}
                   onTimeUpdate={e=>setPlayhead(e.currentTarget.currentTime)}
                   onPlay={()=>setEditorPlaying(true)} onPause={()=>setEditorPlaying(false)}/>
-                {textLayers.filter(layer=>isTextLayerVisible(layer,activeTimelineClipId||'single',playhead)).map(layer=>{const motion=getTextKeyframeValues(layer,playhead);return <div key={layer.id} className={'editor-text-overlay position-'+layer.position} style={{color:layer.color,opacity:motion.opacity,transform:'translate('+motion.x+'%, '+(motion.y+(layer.position==='center'?-50:0))+'%) scale('+motion.scale+')'}}>{layer.text}</div>})}
+                {textLayers.filter(layer=>isTextLayerVisible(layer,activeTimelineClipId||'single',playhead)).map(layer=>{const motion=getTextKeyframeValues(layer,playhead);return <div key={layer.id} className={'editor-text-overlay position-'+layer.position} style={{color:layer.color,opacity:motion.opacity,transform:'translate('+motion.x+'%, '+(motion.y+(layer.position==='center'?-50:0))+'%) scale('+motion.scale+')'}}>{layer.text}</div>})}{stickerLayers.filter(layer=>isOverlayVisible(layer,activeTimelineClipId||'single',playhead)).map(layer=><div key={layer.id} className="editor-sticker-overlay" style={{left:layer.x+'%',top:layer.y+'%',fontSize:layer.size+'px',transform:'translate(-50%,-50%) rotate('+layer.rotation+'deg)'}}>{layer.emoji}</div>)}
               </div>
               <div className="editor-timeline">
                 <div className="editor-timeline-head"><b>Timeline</b><span>{Math.max(0,trimEnd-trimStart).toFixed(1)}s</span></div>
@@ -540,6 +561,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
                 <div className="capcut-track-stack">
                   <div className="capcut-track-label">VIDEO</div><div className="capcut-segment-track">{(clipSegments.length?clipSegments:[{id:0,start:trimStart,end:trimEnd}]).map((segment,index)=><button type="button" key={segment.id} className={`capcut-video-clip capcut-segment ${activeSegmentId===segment.id?'selected':''}`} onClick={()=>{setActiveSegmentId(segment.id);if(creatorVideoRef.current){creatorVideoRef.current.currentTime=segment.start;setPlayhead(segment.start)}}}>▰ Clip {index+1}<small>{(segment.end-segment.start).toFixed(1)}s</small></button>)}</div>
                   <div className="capcut-track-label">TEXT</div><div className="capcut-segment-track">{textLayers.filter(layer=>!layer.clipId||layer.clipId===activeTimelineClipId).map((layer,index)=><button type="button" key={layer.id} className={"capcut-text-clip capcut-segment "+(activeTextLayerId===layer.id?"selected":"")} onClick={()=>{setActiveTextLayerId(layer.id);setEditorTool("text");if(creatorVideoRef.current){creatorVideoRef.current.currentTime=layer.start;setPlayhead(layer.start)}}}>T {layer.text||("Text "+(index+1))}<small>{layer.start.toFixed(1)}–{layer.end.toFixed(1)}s</small></button>)}<button type="button" className="capcut-text-clip" onClick={addTextLayer}>＋ Add</button></div>
+                  <div className="capcut-track-label">STICKERS</div><div className="capcut-segment-track">{stickerLayers.filter(layer=>!layer.clipId||layer.clipId===activeTimelineClipId).map((layer,index)=><button type="button" key={layer.id} className={"capcut-text-clip capcut-segment "+(activeStickerId===layer.id?"selected":"")} onClick={()=>{setActiveStickerId(layer.id);setEditorTool('stickers');if(creatorVideoRef.current){creatorVideoRef.current.currentTime=layer.start;setPlayhead(layer.start)}}}>{layer.emoji} Sticker {index+1}<small>{layer.start.toFixed(1)}–{layer.end.toFixed(1)}s</small></button>)}<button type="button" className="capcut-text-clip" onClick={()=>setEditorTool('stickers')}>＋ Add</button></div>
                   <div className="capcut-track-label">AUDIO</div><button type="button" className="capcut-audio-clip" onClick={()=>musicFile?setEditorTool('sound'):audioInputRef.current?.click()}>{musicFile?`♫ ${musicFile.name}`:'+ Add music track'}</button>
                 </div>
                 <label className="capcut-playhead">Playhead <input type="range" min={trimStart} max={Math.max(trimStart+.1,trimEnd)} step=".1" value={Math.min(playhead,Math.max(trimStart,trimEnd))} onChange={e=>{const value=Number(e.target.value);setPlayhead(value);if(creatorVideoRef.current)creatorVideoRef.current.currentTime=value}}/></label>
@@ -552,6 +574,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
             <div className="tiktok-tool-rail" aria-label="Video editing tools">
               <button type="button" title="Trim and split" className={editorTool==='trim'?'active':''} aria-pressed={editorTool==='trim'} onClick={()=>setEditorTool('trim')}><span>✂</span><small>Trim</small></button>
               <button type="button" title="Add text" className={editorTool==='text'?'active':''} aria-pressed={editorTool==='text'} onClick={()=>setEditorTool('text')}><span>T</span><small>Text</small></button>
+              <button type="button" title="Stickers and overlays" className={editorTool==='stickers'?'active':''} aria-pressed={editorTool==='stickers'} onClick={()=>setEditorTool('stickers')}><span>★</span><small>Stickers</small></button>
               <button type="button" title="Automatic captions" className={editorTool==='captions'?'active':''} aria-pressed={editorTool==='captions'} onClick={()=>setEditorTool('captions')}><span>CC</span><small>Captions</small></button>
               <button type="button" title="Audio and music" className={editorTool==='sound'?'active':''} aria-pressed={editorTool==='sound'} onClick={()=>setEditorTool('sound')}><span>♫</span><small>Audio</small></button>
               <button type="button" title="Color filters" className={editorTool==='filters'?'active':''} aria-pressed={editorTool==='filters'} onClick={()=>setEditorTool('filters')}><span>◐</span><small>Filters</small></button>
@@ -566,6 +589,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
         {editorTool==='captions'&&<div className="editor-tool-content auto-caption-panel"><b>AI Auto Captions</b><p>Whisper converts speech in the selected clip into editable, timed text layers.</p><button type="button" disabled={captionBusy} onClick={generateAutoCaptions}>{captionBusy?'Transcribing…':'✦ Generate captions'}</button>{captionStatus&&<small role="status">{captionStatus}</small>}<small>Supports clips up to 25 MB. Captions are added to the current clip only.</small></div>}
         {editorTool==='trim'&&<div className="editor-tool-content"><b>Clip editing</b><p>Split the selected clip at the playhead, then select and remove unwanted segments. Kept segments export in timeline order.</p><div className="editor-choice-row"><button type="button" onClick={splitActiveSegment}>✂ Split at playhead</button><button type="button" onClick={removeActiveSegment} disabled={clipSegments.length<=1}>Delete selected clip</button><button type="button" onClick={()=>{rememberEditorChange();setClipSegments([{id:1,start:0,end:videoDuration}]);setActiveSegmentId(1);setTrimStart(0);setTrimEnd(videoDuration)}}>Reset cuts</button></div><small>{clipSegments.length||1} segment(s) · selected {Math.max(0,(clipSegments.find(item=>item.id===activeSegmentId)?.end||trimEnd)-(clipSegments.find(item=>item.id===activeSegmentId)?.start||trimStart)).toFixed(1)}s</small></div>}
         {editorTool==='text'&&<div className="editor-tool-content"><b>Text layers</b><div className="editor-choice-row"><button type="button" onClick={addTextLayer}>＋ Add text layer</button><button type="button" disabled={!textLayers.length} onClick={()=>{rememberEditorChange();setTextLayers(items=>items.filter(layer=>layer.id!==activeTextLayerId));setActiveTextLayerId(textLayers.find(layer=>layer.id!==activeTextLayerId)?.id??null)}}>Delete selected</button></div>{textLayers.length===0?<small>Add a layer to place text on your video.</small>:<><div className="editor-choice-row">{textLayers.map((layer,index)=><button type="button" key={layer.id} className={activeTextLayerId===layer.id?'selected':''} onClick={()=>setActiveTextLayerId(layer.id)}>Layer {index+1}</button>)}</div>{(()=>{const layer=textLayers.find(item=>item.id===activeTextLayerId)||textLayers[0];return <><textarea value={layer.text} onChange={e=>updateTextLayer(layer.id,{text:e.target.value})} maxLength="90" placeholder="Type text for this layer…"/><label className="editor-volume">Start <b>{layer.start.toFixed(1)}s</b><input type="range" min="0" max={Math.max(.1,videoDuration)} step=".1" value={Math.min(layer.start,videoDuration)} onChange={e=>updateTextLayer(layer.id,{start:Math.min(Number(e.target.value),Math.max(0,layer.end-.2))})}/></label><label className="editor-volume">End <b>{layer.end.toFixed(1)}s</b><input type="range" min=".1" max={Math.max(.1,videoDuration)} step=".1" value={Math.min(layer.end,Math.max(.1,videoDuration))} onChange={e=>updateTextLayer(layer.id,{end:Math.max(Number(e.target.value),layer.start+.2)})}/></label><div className="editor-choice-row">{[['center','Center'],['top','Top'],['bottom','Bottom']].map(([value,label])=><button type="button" key={value} className={layer.position===value?'selected':''} onClick={()=>updateTextLayer(layer.id,{position:value})}>{label}</button>)}{[['#ffffff','White'],['#ffe66d','Yellow'],['#ff6b8a','Pink']].map(([value,label])=><button type="button" key={value} className={layer.color===value?'selected':''} onClick={()=>updateTextLayer(layer.id,{color:value})}>{label}</button>)}</div><div className="editor-keyframe-head"><b>Animation · Keyframes</b><button type="button" onClick={()=>addTextKeyframe(layer)}>◆ Add keyframe</button></div><div className="editor-keyframe-controls">{[['x','Horizontal',-45,45,1],['y','Vertical',-45,45,1],['scale','Scale',0.4,2.5,0.05],['opacity','Opacity',0,1,0.05]].map(([key,label,min,max,step])=>{const values=getTextKeyframeValues(layer,playhead);return <label key={key}>{label}<b>{values[key].toFixed(2)}</b><input type="range" min={min} max={max} step={step} value={values[key]} onChange={e=>updateActiveTextKeyframe(layer,{[key]:Number(e.target.value)})}/></label>})}</div><small>{(layer.keyframes||[]).length} keyframe(s) · Move the playhead, add another keyframe, then adjust position, scale or opacity. {keyframeStatus}</small><small>Each layer appears only between its start and end times. Multiple layers can overlap.</small></>})()}</>}</div>}
+        {editorTool==='stickers'&&<div className="editor-tool-content"><b>Stickers & Overlays</b><div className="editor-sticker-picker">{['⭐','❤️','🔥','😂','✨','🎉','🌟','💯','👏','☀️','🌈','🎵','🚀','💡','☕','🎬'].map((emoji,index)=><button type="button" key={emoji+index} onClick={()=>addSticker(emoji)}>{emoji}</button>)}</div>{stickerLayers.length===0?<small>Choose a sticker to add it to the current video time.</small>:<><div className="editor-choice-row">{stickerLayers.map((layer,index)=><button type="button" key={layer.id} className={activeStickerId===layer.id?'selected':''} onClick={()=>{setActiveStickerId(layer.id);if(creatorVideoRef.current){creatorVideoRef.current.currentTime=layer.start;setPlayhead(layer.start)}}}>{layer.emoji} Sticker {index+1}</button>)}</div>{(()=>{const layer=stickerLayers.find(item=>item.id===activeStickerId)||stickerLayers[stickerLayers.length-1];return <><div className="editor-choice-row"><button type="button" onClick={()=>updateSticker(layer.id,{start:Math.max(0,playhead)})}>Set start to playhead</button><button type="button" onClick={()=>updateSticker(layer.id,{end:Math.max(playhead+.2,layer.start+.2)})}>Set end to playhead</button><button type="button" onClick={()=>{rememberEditorChange();setStickerLayers(items=>items.filter(item=>item.id!==layer.id));setActiveStickerId(null)}}>Delete sticker</button></div>{[['x','Horizontal',0,100,1],['y','Vertical',0,100,1],['size','Size',24,180,2],['rotation','Rotation',-180,180,5]].map(([key,label,min,max,step])=><label className="editor-volume" key={key}>{label} <b>{layer[key]}{key==='size'?'px':key==='rotation'?'°':'%'}</b><input type="range" min={min} max={max} step={step} value={layer[key]} onChange={e=>updateSticker(layer.id,{[key]:Number(e.target.value)})}/></label>)}<label className="editor-volume">Start <b>{layer.start.toFixed(1)}s</b><input type="range" min="0" max={Math.max(.1,videoDuration)} step=".1" value={Math.min(layer.start,videoDuration)} onChange={e=>updateSticker(layer.id,{start:Number(e.target.value)})}/></label><label className="editor-volume">End <b>{layer.end.toFixed(1)}s</b><input type="range" min=".1" max={Math.max(.1,videoDuration)} step=".1" value={Math.min(layer.end,Math.max(.1,videoDuration))} onChange={e=>updateSticker(layer.id,{end:Math.max(Number(e.target.value),layer.start+.2)})}/></>})()}</>}</div>}
         {editorTool==='filters'&&<div className="editor-tool-content"><b>Filters</b><div className="editor-choice-row">{Object.keys(editorFilters).map(name=><button type="button" className={selectedFilter===name?'selected':''} onClick={()=>setSelectedFilter(name)}>{name[0].toUpperCase()+name.slice(1)}</button>)}</div></div>}
         {editorTool==='speed'&&<div className="editor-tool-content"><b>Playback speed</b><div className="editor-choice-row">{[.5,.75,1,1.5,2].map(value=><button type="button" className={playbackSpeed===value?'selected':''} onClick={()=>{setPlaybackSpeed(value);if(creatorVideoRef.current)creatorVideoRef.current.playbackRate=value}}>{value}×</button>)}</div><small>Speed change is applied when the edited video is exported.</small></div>}
         {editorTool==='crop'&&<div className="editor-tool-content"><b>Frame</b><div className="editor-choice-row"><button type="button" className={cropMode==='cover'?'selected':''} onClick={()=>setCropMode('cover')}>Fill</button><button type="button" className={cropMode==='contain'?'selected':''} onClick={()=>setCropMode('contain')}>Fit</button></div><small>Preview framing control.</small></div>}
