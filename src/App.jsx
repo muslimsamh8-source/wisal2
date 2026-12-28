@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabase';
+import { createTimelineClip, moveTimelineClip, removeTimelineClip } from './editorTimeline';
 
 const initials = (name='') => name.trim().slice(0,1) || 'W';
 const authRedirectUrl = () => new URL(import.meta.env.BASE_URL || '/', window.location.origin).toString();
@@ -27,6 +28,8 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const [uploading,setUploading] = useState(false);
   const [caption,setCaption] = useState('');
   const [videoFile,setVideoFile] = useState(null);
+  const [timelineClips,setTimelineClips] = useState([]);
+  const [activeTimelineClipId,setActiveTimelineClipId] = useState(null);
   const [videoPreviewUrl,setVideoPreviewUrl] = useState('');
   const [videoDuration,setVideoDuration] = useState(0);
   const [trimStart,setTrimStart] = useState(0);
@@ -116,6 +119,37 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   },[reels,muted]);
   useEffect(()=>{Object.values(videoRefs.current).forEach(video=>{if(video)video.muted=muted;});},[muted]);
   useEffect(()=>{if(!videoFile){setVideoPreviewUrl('');return;}const url=URL.createObjectURL(videoFile);setVideoPreviewUrl(url);return()=>URL.revokeObjectURL(url)},[videoFile]);
+
+  async function addTimelineVideos(fileList) {
+    const files=Array.from(fileList||[]).filter(file=>['video/mp4','video/webm','video/quicktime'].includes(file.type));
+    if(!files.length)return;
+    const existing=timelineClips.length?timelineClips:[];
+    const additions=[];
+    for(const file of files){
+      const duration=await new Promise(resolve=>{
+        const probe=document.createElement('video');const url=URL.createObjectURL(file);probe.preload='metadata';
+        probe.onloadedmetadata=()=>{const value=Number.isFinite(probe.duration)?probe.duration:0;URL.revokeObjectURL(url);resolve(value);};
+        probe.onerror=()=>{URL.revokeObjectURL(url);resolve(0);};probe.src=url;
+      });
+      if(duration>0)additions.push(createTimelineClip(file,duration));
+    }
+    if(!additions.length){onMessage('Could not read the selected videos. Try MP4, WebM or MOV files.');return;}
+    const next=[...existing,...additions];setTimelineClips(next);
+    if(!activeTimelineClipId){const first=next[0];setActiveTimelineClipId(first.id);setVideoFile(first.file);setVideoDuration(first.duration);setTrimStart(first.trimStart);setTrimEnd(first.trimEnd);setClipSegments([{id:1,start:0,end:first.duration}]);setActiveSegmentId(1);}
+    if(additions.length<files.length)onMessage('Some selected files could not be read and were skipped.');
+  }
+  function selectTimelineClip(clip) {
+    if(!clip||clip.id===activeTimelineClipId)return;
+    creatorVideoRef.current?.pause();setEditorPlaying(false);setActiveTimelineClipId(clip.id);setVideoFile(clip.file);setVideoDuration(clip.duration);setTrimStart(clip.trimStart);setTrimEnd(clip.trimEnd);setClipSegments([{id:1,start:clip.trimStart,end:clip.trimEnd}]);setActiveSegmentId(1);setPlayhead(clip.trimStart);
+  }
+  function reorderTimelineClip(index,direction) {
+    const target=index+direction;if(target<0||target>=timelineClips.length)return;
+    setTimelineClips(items=>moveTimelineClip(items,index,target));
+  }
+  function deleteTimelineClip(id) {
+    const next=removeTimelineClip(timelineClips,id);setTimelineClips(next);
+    if(id===activeTimelineClipId){const nextActive=next[0]||null;setActiveTimelineClipId(nextActive?.id||null);setVideoFile(nextActive?.file||null);setVideoDuration(nextActive?.duration||0);setTrimStart(nextActive?.trimStart||0);setTrimEnd(nextActive?.trimEnd||0);setClipSegments(nextActive?[{id:1,start:0,end:nextActive.duration}]:[]);setActiveSegmentId(nextActive?1:null);setPlayhead(0);}
+  }
 
 
   function captureEditorSnapshot() {
@@ -306,6 +340,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   async function publishReel(e) {
     e.preventDefault();
     if(!session?.user){onRequireAuth();return;}
+    if(timelineClips.length>1){onMessage('Multi-clip export is being connected. For now, publish one selected clip at a time.');return;}
     if(!videoFile){onMessage('Choose a video first.');return;}
     if(!['video/mp4','video/webm','video/quicktime'].includes(videoFile.type)){onMessage('Supported formats: MP4, WebM and MOV.');return;}
     if(videoFile.size>200*1024*1024){onMessage('Video exceeds the 200 MB limit.');return;}
@@ -374,9 +409,10 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
         </div>
       </header>
       {!videoFile
-        ? <button type="button" className="creator-picker tiktok-picker" onClick={()=>videoInputRef.current?.click()}><span>＋</span><b>Add video</b><small>Choose a clip from your gallery</small></button>
+        ? <button type="button" className="creator-picker tiktok-picker" onClick={()=>videoInputRef.current?.click()}><span>＋</span><b>Add videos</b><small>Select one or more clips from your gallery</small></button>
         : <div className="tiktok-workspace">
             <div className="tiktok-preview-column">
+              {timelineClips.length>0&&<div className="multi-clip-strip"><div className="multi-clip-heading"><b>Media library · {timelineClips.length}</b><button type="button" onClick={()=>videoInputRef.current?.click()}>＋ Add clips</button></div>{timelineClips.map((clip,index)=><div className={'multi-clip-row '+(clip.id===activeTimelineClipId?'active':'')} key={clip.id}><button type="button" className="multi-clip-select" onClick={()=>selectTimelineClip(clip)}><b>{index+1}. {clip.file.name}</b><small>{clip.duration.toFixed(1)}s</small></button><button type="button" aria-label={'Move '+clip.file.name+' earlier'} disabled={index===0} onClick={()=>reorderTimelineClip(index,-1)}>↑</button><button type="button" aria-label={'Move '+clip.file.name+' later'} disabled={index===timelineClips.length-1} onClick={()=>reorderTimelineClip(index,1)}>↓</button><button type="button" aria-label={'Remove '+clip.file.name} onClick={()=>deleteTimelineClip(clip.id)}>×</button></div>)}</div>}
               <div className="editor-preview-stage">
                 <video ref={creatorVideoRef} src={videoPreviewUrl} controls playsInline preload="metadata"
                   style={{filter:editorFilters[selectedFilter],objectFit:cropMode,transform:`rotate(${editorRotation}deg) scaleX(${editorMirror?-1:1})`}}
@@ -420,10 +456,10 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
         {editorTool==='transform'&&<div className="editor-tool-content"><b>Transform & framing</b><div className="editor-choice-row"><button type="button" onClick={()=>setEditorRotation(v=>(v+270)%360)}>↶ Rotate left</button><button type="button" onClick={()=>setEditorRotation(v=>(v+90)%360)}>↷ Rotate right</button><button type="button" className={editorMirror?'selected':''} onClick={()=>setEditorMirror(v=>!v)}>⇋ Mirror</button></div><div className="editor-choice-row"><button type="button" className={cropMode==='cover'?'selected':''} onClick={()=>setCropMode('cover')}>Fill 9:16</button><button type="button" className={cropMode==='contain'?'selected':''} onClick={()=>setCropMode('contain')}>Fit</button></div><small>Changes update the live preview.</small></div>}
         <label className="creator-caption-label">Caption<textarea value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Write a caption… Add hashtags if you like." maxLength="500" rows="2"/></label>
         <div className="creator-caption-count">{caption.length}/500</div>
-        <button className="btn btn-primary creator-share" disabled={uploading||!videoDuration||trimEnd<=trimStart}>{uploading?'Sharing your Reel…':'Next · Share Reel'}</button>
+        <button className="btn btn-primary creator-share" disabled={uploading||!videoDuration||trimEnd<=trimStart||timelineClips.length>1}>{uploading?'Sharing your Reel…':timelineClips.length>1?'Multi-clip export coming next':'Next · Share Reel'}</button>
       </div>}
       <input ref={audioInputRef} className="creator-hidden-input" type="file" accept="audio/*" onChange={e=>chooseMusic(e.target.files?.[0])}/>
-      <input ref={videoInputRef} id="wisal-reel-file" className="creator-hidden-input" type="file" accept="video/*" onChange={e=>{const file=e.target.files?.[0]||null;if(file){setVideoFile(file);setVideoDuration(0);setTrimStart(0);setTrimEnd(0);resetEditor();}e.target.value=''}}/>
+      <input ref={videoInputRef} id="wisal-reel-file" className="creator-hidden-input" type="file" accept="video/*" multiple onChange={e=>{addTimelineVideos(e.target.files);e.target.value=''}}/>
     </form>}</div>}
     {loading?<div className="loading-card"><span className="spinner"/> Loading Reels…</div>:reels.length===0?<div className="empty-state"><strong>No videos yet</strong><p>Be the first to share a short video.</p>{!session?.user&&<button className="btn btn-primary" onClick={onRequireAuth}>Log in to share</button>}</div>:<div className="reels-feed" ref={feedRef}>{reels.map((reel,index)=>{
       const author=reel.profiles?.display_name||reel.profiles?.username||'Wisal member';
