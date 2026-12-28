@@ -305,7 +305,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
             ctx.save();ctx.filter='none';ctx.fillStyle=layer.color||'#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';
             ctx.font='800 54px system-ui, sans-serif';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=10;ctx.shadowOffsetY=3;
             const wrapped=[];let line='';
-            layer.text.split(/\\s+/).forEach(word=>{const candidate=line?line+' '+word:word;if(ctx.measureText(candidate).width>width*.82&&line){wrapped.push(line);line=word;}else line=candidate;});
+            layer.text.split(/\s+/).forEach(word=>{const candidate=line?line+' '+word:word;if(ctx.measureText(candidate).width>width*.82&&line){wrapped.push(line);line=word;}else line=candidate;});
             if(line)wrapped.push(line);
             const lineHeight=64,totalHeight=wrapped.length*lineHeight;
             const y=layer.position==='top'?height*.16+totalHeight/2:layer.position==='bottom'?height*.84-totalHeight/2:height/2;
