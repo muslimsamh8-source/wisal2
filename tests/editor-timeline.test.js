@@ -95,3 +95,13 @@ test('adds or replaces a text keyframe at the selected tenth of a second', () =>
   assert.equal(updated[0].x, 25);
   assert.equal(getTextKeyframeValues({ keyframes: updated }, 1).x, 25);
 });
+
+
+import { isOverlayVisible } from '../src/editorTimeline.js';
+
+test('shows sticker overlays only on their assigned clip and active time range', () => {
+  const sticker = { emoji: '⭐', clipId: 'clip-a', start: 1, end: 3 };
+  assert.equal(isOverlayVisible(sticker, 'clip-a', 2), true);
+  assert.equal(isOverlayVisible(sticker, 'clip-b', 2), false);
+  assert.equal(isOverlayVisible(sticker, 'clip-a', 3.1), false);
+});
