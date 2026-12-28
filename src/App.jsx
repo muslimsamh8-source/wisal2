@@ -53,7 +53,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const [activeSegmentId,setActiveSegmentId] = useState(null);
   const editorUndoRef = useRef([]);
   const editorRedoRef = useRef([]);
-  const [editorHistoryVersion,setEditorHistoryVersion] = useState(0);
+  const [,setEditorHistoryVersion] = useState(0);
 
   const creatorVideoRef = useRef(null);
   const videoInputRef = useRef(null);
@@ -395,7 +395,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
                 </div>
                 <label className="capcut-playhead">Playhead <input type="range" min={trimStart} max={Math.max(trimStart+.1,trimEnd)} step=".1" value={Math.min(playhead,Math.max(trimStart,trimEnd))} onChange={e=>{const value=Number(e.target.value);setPlayhead(value);if(creatorVideoRef.current)creatorVideoRef.current.currentTime=value}}/></label>
                 <div className="editor-trim-control">
-                  <label>IN <b>{trimStart.toFixed(1)}s</b><input type="range" min="0" max={Math.max(videoDuration,.1)} step=".1" value={Math.min(trimStart,Math.max(videoDuration,0))} onChange={e=>setTrimStart(Math.min(Number(e.target.value),Math.max(0,trimEnd-.2)))}/></label>
+                  <label>IN <b>{trimStart.toFixed(1)}s</b><input type="range" min="0" max={Math.max(videoDuration,.1)} step=".1" value={Math.min(trimStart,Math.max(videoDuration,0))} onChange={e=>{rememberEditorChange();setTrimStart(Math.min(Number(e.target.value),Math.max(0,trimEnd-.2)))}}/></label>
                   <label>OUT <b>{trimEnd.toFixed(1)}s</b><input type="range" min=".1" max={Math.max(videoDuration,.1)} step=".1" value={Math.min(trimEnd,Math.max(videoDuration,.1))} onChange={e=>{rememberEditorChange();setTrimEnd(Math.max(Number(e.target.value),trimStart+.2))}}/></label>
                 </div>
               </div>
