@@ -2612,3 +2612,36 @@ button.btn-primary{box-shadow:0 3px 10px rgba(29,78,216,.16)!important}
   .feed-column>.feed-title{margin:4px 2px 0!important}
   .feed-column>.post-card{padding:14px 13px;margin:0;border-radius:16px}
 }
+
+
+/* Messages navigation inspired by the supplied compact chat reference */
+.messages-persistent-host .wa-list-tabs{
+  display:grid;grid-template-columns:1fr 1fr;gap:5px;
+  margin:0 14px 13px;padding:5px;border:1px solid #E2E8F0;
+  border-radius:14px;background:#F1F5F9;
+}
+.messages-persistent-host .wa-list-tabs button{
+  min-height:40px;display:flex;align-items:center;justify-content:center;gap:7px;
+  border:0;border-radius:10px;background:transparent;color:#64748B;
+  font-size:12px;font-weight:800;box-shadow:none;
+}
+.messages-persistent-host .wa-list-tabs button.active{
+  background:#172554;color:#fff;box-shadow:0 3px 9px rgba(15,23,42,.15);
+}
+.messages-persistent-host .wa-list-tabs button span{
+  min-width:19px;height:19px;padding:0 5px;display:grid;place-items:center;
+  border-radius:999px;background:rgba(255,255,255,.18);font-size:10px;
+}
+.messages-persistent-host .wa-list-tabs button:not(.active) span{background:#DBEAFE;color:#1D4ED8}
+.messages-persistent-host .wa-call-person-icon{
+  width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;
+  border:1px solid #DBEAFE;border-radius:12px;background:#EFF6FF;color:#1D4ED8;
+}
+.messages-persistent-host .wa-list-tabs button:focus-visible,
+.messages-persistent-host .wa-call-person-icon:focus-visible{
+  outline:3px solid rgba(96,165,250,.55);outline-offset:2px;
+}
+@media(max-width:700px){
+  .messages-persistent-host .wa-list-tabs{margin-inline:12px;margin-bottom:11px}
+  .messages-persistent-host .wa-list-tabs button{min-height:42px}
+}
