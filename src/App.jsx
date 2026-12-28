@@ -42,6 +42,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const [textLayers,setTextLayers] = useState([]);
   const [activeTextLayerId,setActiveTextLayerId] = useState(null);
   const [selectedFilter,setSelectedFilter] = useState('none');
+  const [transitionDuration,setTransitionDuration] = useState(0.35);
   const [playbackSpeed,setPlaybackSpeed] = useState(1);
   const [cropMode,setCropMode] = useState('cover');
   const [videoVolume,setVideoVolume] = useState(1);
@@ -268,7 +269,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     const hasEdits=sources.length>1||trimStart>0.05||trimEnd<videoDuration-0.1||
       clipSegments.length>1||(clipSegments[0]&&(clipSegments[0].start>0.05||clipSegments[0].end<videoDuration-0.1))||
       playbackSpeed!==1||selectedFilter!=='none'||textLayers.some(layer=>layer.text.trim())||
-      cropMode!=='cover'||editorRotation!==0||editorMirror||musicFile;
+      cropMode!=='cover'||editorRotation!==0||editorMirror||musicFile||transitionDuration>0;
     if(!hasEdits)return file;
     if(!window.MediaRecorder)throw new Error('Video export is not supported in this browser. Try Chrome on Android.');
     const video=document.createElement('video');
@@ -342,6 +343,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
         recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||mimeType}));
       });
       let activeExportClipId=exportJobs[0].clip.id;
+      let activeExportJob=exportJobs[0];
       const drawFrame=()=>{
         if(video.readyState>=2&&video.videoWidth&&video.videoHeight){
           const width=canvas.width,height=canvas.height,rotation=((editorRotation%360)+360)%360;
@@ -363,6 +365,13 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
             wrapped.forEach((value,index)=>ctx.fillText(value,width/2,y+(index-(wrapped.length-1)/2)*lineHeight,width*.84));
             ctx.restore();
           });
+          if(transitionDuration>0&&activeExportJob){
+            const elapsed=Math.max(0,video.currentTime-activeExportJob.start);
+            const remaining=Math.max(0,activeExportJob.end-video.currentTime);
+            const fadeProgress=Math.max(0,Math.min(1,elapsed/transitionDuration,remaining/transitionDuration));
+            const blackOpacity=1-fadeProgress;
+            if(blackOpacity>0){ctx.save();ctx.fillStyle=`rgba(0,0,0,${blackOpacity})`;ctx.fillRect(0,0,width,height);ctx.restore();}
+          }
         }
         if(recorder.state==='recording')raf=requestAnimationFrame(drawFrame);
       };
@@ -371,6 +380,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
       exportTimer=setTimeout(()=>{if(recorder.state==='recording'){video.pause();recorder.stop();}},180000);
       for(let index=0;index<exportJobs.length;index++){
         const job=exportJobs[index];
+        activeExportJob=job;
         activeExportClipId=job.clip.id;
         if(index>0&&exportJobs[index-1].clip.id!==job.clip.id)await loadSource(job.clip);
         video.playbackRate=playbackSpeed;
@@ -526,10 +536,12 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
               <button type="button" title="Color filters" className={editorTool==='filters'?'active':''} aria-pressed={editorTool==='filters'} onClick={()=>setEditorTool('filters')}><span>◐</span><small>Filters</small></button>
               <button type="button" title="Playback speed" className={editorTool==='speed'?'active':''} aria-pressed={editorTool==='speed'} onClick={()=>setEditorTool('speed')}><span>↗</span><small>Speed</small></button>
               <button type="button" title="Crop and fit" className={editorTool==='crop'?'active':''} aria-pressed={editorTool==='crop'} onClick={()=>setEditorTool('crop')}><span>▣</span><small>Crop</small></button>
+              <button type="button" title="Transitions" className={editorTool==='transitions'?'active':''} aria-pressed={editorTool==='transitions'} onClick={()=>setEditorTool('transitions')}><span>◫</span><small>Transition</small></button>
               <button type="button" title="Rotate and mirror" className={editorTool==='transform'?'active':''} aria-pressed={editorTool==='transform'} onClick={()=>setEditorTool('transform')}><span>⤾</span><small>Adjust</small></button>
             </div>
           </div>}
       {videoFile&&<div className="tiktok-tool-panel">
+        {editorTool==='transitions'&&<div className="editor-tool-content"><b>Transitions</b><p>Apply a fade-through-black transition at each cut between kept video segments and clips. The effect is included in the exported video.</p><div className="editor-choice-row">{[[0,'None'],[0.2,'Quick'],[0.35,'Smooth'],[0.6,'Slow']].map(([value,label])=><button type="button" key={value} className={transitionDuration===value?'selected':''} aria-pressed={transitionDuration===value} onClick={()=>setTransitionDuration(value)}>{label}</button>)}</div><small>{transitionDuration===0?'No transition is applied.':`${transitionDuration.toFixed(2)}s fade at the beginning and end of every kept segment.`}</small></div>}
         {editorTool==='captions'&&<div className="editor-tool-content auto-caption-panel"><b>AI Auto Captions</b><p>Whisper converts speech in the selected clip into editable, timed text layers.</p><button type="button" disabled={captionBusy} onClick={generateAutoCaptions}>{captionBusy?'Transcribing…':'✦ Generate captions'}</button>{captionStatus&&<small role="status">{captionStatus}</small>}<small>Supports clips up to 25 MB. Captions are added to the current clip only.</small></div>}
         {editorTool==='trim'&&<div className="editor-tool-content"><b>Clip editing</b><p>Split the selected clip at the playhead, then select and remove unwanted segments. Kept segments export in timeline order.</p><div className="editor-choice-row"><button type="button" onClick={splitActiveSegment}>✂ Split at playhead</button><button type="button" onClick={removeActiveSegment} disabled={clipSegments.length<=1}>Delete selected clip</button><button type="button" onClick={()=>{rememberEditorChange();setClipSegments([{id:1,start:0,end:videoDuration}]);setActiveSegmentId(1);setTrimStart(0);setTrimEnd(videoDuration)}}>Reset cuts</button></div><small>{clipSegments.length||1} segment(s) · selected {Math.max(0,(clipSegments.find(item=>item.id===activeSegmentId)?.end||trimEnd)-(clipSegments.find(item=>item.id===activeSegmentId)?.start||trimStart)).toFixed(1)}s</small></div>}
         {editorTool==='text'&&<div className="editor-tool-content"><b>Text layers</b><div className="editor-choice-row"><button type="button" onClick={addTextLayer}>＋ Add text layer</button><button type="button" disabled={!textLayers.length} onClick={()=>{rememberEditorChange();setTextLayers(items=>items.filter(layer=>layer.id!==activeTextLayerId));setActiveTextLayerId(textLayers.find(layer=>layer.id!==activeTextLayerId)?.id??null)}}>Delete selected</button></div>{textLayers.length===0?<small>Add a layer to place text on your video.</small>:<><div className="editor-choice-row">{textLayers.map((layer,index)=><button type="button" key={layer.id} className={activeTextLayerId===layer.id?'selected':''} onClick={()=>setActiveTextLayerId(layer.id)}>Layer {index+1}</button>)}</div>{(()=>{const layer=textLayers.find(item=>item.id===activeTextLayerId)||textLayers[0];return <><textarea value={layer.text} onChange={e=>updateTextLayer(layer.id,{text:e.target.value})} maxLength="90" placeholder="Type text for this layer…"/><label className="editor-volume">Start <b>{layer.start.toFixed(1)}s</b><input type="range" min="0" max={Math.max(.1,videoDuration)} step=".1" value={Math.min(layer.start,videoDuration)} onChange={e=>updateTextLayer(layer.id,{start:Math.min(Number(e.target.value),Math.max(0,layer.end-.2))})}/></label><label className="editor-volume">End <b>{layer.end.toFixed(1)}s</b><input type="range" min=".1" max={Math.max(.1,videoDuration)} step=".1" value={Math.min(layer.end,Math.max(.1,videoDuration))} onChange={e=>updateTextLayer(layer.id,{end:Math.max(Number(e.target.value),layer.start+.2)})}/></label><div className="editor-choice-row">{[['center','Center'],['top','Top'],['bottom','Bottom']].map(([value,label])=><button type="button" key={value} className={layer.position===value?'selected':''} onClick={()=>updateTextLayer(layer.id,{position:value})}>{label}</button>)}{[['#ffffff','White'],['#ffe66d','Yellow'],['#ff6b8a','Pink']].map(([value,label])=><button type="button" key={value} className={layer.color===value?'selected':''} onClick={()=>updateTextLayer(layer.id,{color:value})}>{label}</button>)}</div><small>Each layer appears only between its start and end times. Multiple layers can overlap.</small></>})()}</>}</div>}
