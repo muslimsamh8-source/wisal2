@@ -521,3 +521,38 @@ a{color:#9CCBFA}
  .layout,.feed-column{background:#203D5E!important}
  .stories-card,.composer-card,.post-card,.page-panel{background:#294866!important}
 }
+
+
+/* HOME PAGE PALETTE FIX — remove legacy white surfaces from the welcome and composer UI */
+.home-welcome{
+  background:linear-gradient(135deg,#294866 0%,#203D5E 62%,#193653 100%)!important;
+  border:1px solid #42617F!important;
+  box-shadow:0 10px 28px rgba(8,24,45,.22)!important;
+  color:#F7FAFF!important;
+}
+.home-welcome:after{background:rgba(156,203,250,.08)!important}
+.home-welcome .home-eyebrow{color:#9CCBFA!important}
+.home-welcome h1,.home-welcome h1 span{color:#F7FAFF!important}
+.home-welcome p{color:#B6C9DD!important}
+.home-welcome-actions .btn-outline{
+  background:#315574!important;color:#F7FAFF!important;
+  border:1px solid #527391!important;
+}
+.home-welcome-actions .btn-primary{
+  background:#3979B8!important;color:#fff!important;
+  border:1px solid #5595CF!important;
+}
+.section-heading button{
+  background:#315574!important;color:#F7FAFF!important;
+  border:1px solid #527391!important;border-radius:999px!important;
+  padding:9px 16px!important;
+}
+.composer-attach{
+  background:#315574!important;color:#F7FAFF!important;
+  border:1px solid #527391!important;border-radius:14px!important;
+}
+.composer-hint{color:#B6C9DD!important}
+.composer-bottom .btn-primary:disabled{
+  background:#315574!important;color:#B6C9DD!important;
+  border-color:#42617F!important;opacity:1!important;
+}
