@@ -121,3 +121,29 @@ test('uses constant gain when fades are disabled and handles invalid input safel
   assert.equal(getAudioFadeGain(4, 10, 0, 0, 0.6), 0.6);
   assert.equal(getAudioFadeGain(4, 0, 1, 1, 0.6), 0);
 });
+
+
+import { getStickerKeyframeValues, upsertStickerKeyframe } from '../src/editorTimeline.js';
+
+test('interpolates sticker position, size, rotation and opacity between keyframes', () => {
+  const layer = { x: 50, y: 50, size: 76, rotation: 0, keyframes: [
+    { time: 0, x: 10, y: 20, size: 40, rotation: 0, opacity: 1 },
+    { time: 2, x: 90, y: 80, size: 120, rotation: 180, opacity: 0.2 }
+  ] };
+  assert.deepEqual(getStickerKeyframeValues(layer, 1), {
+    x: 50, y: 50, size: 80, rotation: 90, opacity: 0.6
+  });
+  assert.equal(getStickerKeyframeValues(layer, 3).rotation, 180);
+});
+
+test('uses sticker base values before keyframes and upserts at tenths of a second', () => {
+  const layer = { x: 35, y: 60, size: 80, rotation: 15 };
+  assert.deepEqual(getStickerKeyframeValues(layer, 0), {
+    x: 35, y: 60, size: 80, rotation: 15, opacity: 1
+  });
+  const frames = upsertStickerKeyframe(layer, 1.04, { x: 70, opacity: 0.5 });
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].time, 1);
+  assert.equal(frames[0].x, 70);
+  assert.equal(frames[0].opacity, 0.5);
+});
