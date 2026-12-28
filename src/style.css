@@ -1339,3 +1339,18 @@ input:focus,textarea:focus{outline-color:#9fc9bd}
 .capcut-segment.selected{outline:2px solid #8ce5d9;outline-offset:1px;background:linear-gradient(135deg,#347d79,#28635f)}
 .capcut-segment small{float:none;text-align:right;font-size:8px}
 .editor-tool-content button:disabled{opacity:.4;cursor:not-allowed}
+
+
+/* Undo / redo controls in the video editor */
+.editor-history-actions{display:flex;align-items:center;gap:6px}
+.editor-history-actions>button:not(.tiktok-next){
+  width:34px;height:34px;border:1px solid #ffffff24;border-radius:9px;
+  background:#ffffff10;color:#fff;font-size:21px;line-height:1
+}
+.editor-history-actions>button:disabled{opacity:.32;cursor:not-allowed}
+.editor-history-actions .tiktok-next{margin-left:3px}
+@media(max-width:420px){
+  .tiktok-editor-top{padding:0 10px}
+  .editor-history-actions{gap:4px}
+  .editor-history-actions>button:not(.tiktok-next){width:31px;height:32px}
+}
