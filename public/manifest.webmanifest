@@ -9,8 +9,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f7f5ff",
-  "theme_color": "#6d4aff",
+  "background_color": "#203D5E",
+  "theme_color": "#193653",
   "icons": [
     {
       "src": "./wisal-icon.svg",
