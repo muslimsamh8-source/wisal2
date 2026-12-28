@@ -1074,3 +1074,27 @@ a{color:#9CCBFA}
     transform:none!important;
   }
 }
+
+
+/* Header notification entry — remains outside the five primary destinations. */
+.top-actions{display:flex;align-items:center;gap:10px}
+.top-notifications{
+  position:relative;display:grid;place-items:center;flex:0 0 44px;
+  width:44px;height:44px;min-width:44px;min-height:44px;
+  border:1px solid #42617F;border-radius:9px;background:#294866;
+  color:#B6C9DD;box-shadow:none;backdrop-filter:none;
+}
+.top-notifications svg{width:21px;height:21px}
+.top-notifications:hover,.top-notifications.active{
+  background:#315574;color:#9CCBFA;border-color:#527391;
+}
+.top-notifications .nav-count{
+  position:absolute;top:-3px;right:-3px;left:auto;
+  min-width:16px;height:16px;padding:0 4px;border-radius:9px;
+  background:#3979B8;color:#fff;font-size:9px;line-height:16px;
+}
+@media(max-width:700px){
+  .top-actions{gap:7px}
+  .top-notifications{width:40px;height:40px;min-width:40px;min-height:40px;border:0;background:transparent}
+  .top-notifications:hover,.top-notifications.active{background:#315574}
+}
