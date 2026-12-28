@@ -635,3 +635,64 @@ a{color:#9CCBFA}
 @media(prefers-reduced-motion:reduce){
   .app-shell button,.app-shell .btn,.app-shell [role="button"]{transition:none!important}
 }
+
+
+/* Integrated controls: buttons sit naturally within each screen instead of looking like floating widgets */
+.app-shell .btn,
+.app-shell button.btn,
+.app-shell .primary-button,
+.app-shell .secondary-button,
+.app-shell .composer-attach,
+.app-shell .section-heading button,
+.app-shell .home-welcome-actions button{
+  border-radius:5px!important;
+  box-shadow:none!important;
+  min-height:38px;
+  padding:8px 13px;
+}
+.app-shell .btn-primary,
+.app-shell button.btn-primary,
+.app-shell .primary-button,
+.app-shell .home-welcome-actions .btn-primary,
+.app-shell .composer-bottom .btn-primary{
+  background:#3979B8!important;
+  border:1px solid #3979B8!important;
+}
+.app-shell .btn-outline,
+.app-shell .btn-secondary,
+.app-shell .secondary-button,
+.app-shell .composer-attach,
+.app-shell .home-welcome-actions .btn-outline,
+.app-shell .section-heading button{
+  background:transparent!important;
+  border:1px solid rgba(156,203,250,.32)!important;
+  color:#DCEBFA!important;
+}
+.app-shell .btn-outline:hover,
+.app-shell .btn-secondary:hover,
+.app-shell .secondary-button:hover,
+.app-shell .composer-attach:hover,
+.app-shell .home-welcome-actions .btn-outline:hover,
+.app-shell .section-heading button:hover{
+  background:rgba(156,203,250,.10)!important;
+  border-color:rgba(156,203,250,.62)!important;
+}
+.app-shell .post-actions button,
+.app-shell .profile-tabs button,
+.app-shell .public-profile-tabs button,
+.app-shell .page-tabs button,
+.app-shell .settings-tabs button{
+  background:transparent!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+}
+.app-shell .post-actions button:hover,
+.app-shell .profile-tabs button:hover,
+.app-shell .public-profile-tabs button:hover,
+.app-shell .page-tabs button:hover,
+.app-shell .settings-tabs button:hover{
+  background:rgba(156,203,250,.10)!important;
+}
+.app-shell .mobile-nav button{
+  box-shadow:none!important;
+}
