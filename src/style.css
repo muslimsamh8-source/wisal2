@@ -1818,3 +1818,15 @@ input:focus,textarea:focus{outline-color:#9fc9bd}
   .layout{margin-bottom:108px!important}
   .toast{bottom:94px}
 }
+
+
+/* Precision clip trim handles — accessible touch sliders */
+.multi-clip-item{padding:5px 6px 7px;border-radius:9px;border:1px solid #ffffff10;background:#ffffff05;margin:5px 0}
+.multi-clip-item.active{border-color:#168f83;background:#173a3a55}
+.multi-clip-trim{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px;padding:5px 5px 0 25px}
+.multi-clip-trim label{display:grid;gap:3px;min-width:0;color:#9da8b3;font-size:9px}
+.multi-clip-trim label span{display:flex;justify-content:space-between;gap:5px}
+.multi-clip-trim label b,.multi-clip-trim-duration{color:#dce8e7;font-variant-numeric:tabular-nums}
+.multi-clip-trim input{width:100%;min-width:0;height:22px;margin:0;accent-color:#22b7a5;touch-action:pan-x;cursor:ew-resize}
+.multi-clip-trim-duration{grid-column:1/-1;text-align:right;font-size:9px}
+@media(max-width:700px){.multi-clip-trim{padding-left:21px;gap:6px}.multi-clip-trim input{height:28px;min-height:28px}.multi-clip-trim label{font-size:10px}}
