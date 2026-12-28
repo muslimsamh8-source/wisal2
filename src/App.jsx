@@ -1325,6 +1325,10 @@ export default function App() {
       <a className="brand" href="#" onClick={()=>setActiveNav('home')}><span className="brand-mark">W</span><span>Wisal</span></a>
       <form className="top-search" role="search" onSubmit={e=>{e.preventDefault();setActiveNav("search")}}><Icon name="search"/><input value={searchTerm} onChange={e=>setSearchTerm(e.target.value)} placeholder="Search Wisal..." aria-label="Search"/><button type="submit" aria-label="Go" >Search</button></form>
       <div className="top-actions">
+        <button type="button" className={`top-notifications ${activeNav==='heart'?'active':''}`} onClick={()=>{if(!session){setAuthMode('login');setAuthOpen(true);return;}setActiveNav('heart')}} aria-label="Notifications" title="Notifications">
+          <Icon name="bell"/>
+          {unreadNotificationCount>0&&<i className="nav-count" aria-label={`${unreadNotificationCount} unread notifications`}>{unreadNotificationCount>99?'99+':unreadNotificationCount}</i>}
+        </button>
         {session ? <button className="profile-chip" onClick={()=>setActiveNav('user')}><Avatar name={displayName} url={profile?.avatar_url}/><span>{displayName}</span></button> : <button className="btn btn-primary" onClick={()=>{setAuthMode('login');setAuthOpen(true)}}>Log In</button>}
       </div>
     </header>
@@ -1386,10 +1390,10 @@ export default function App() {
 
     <nav className="mobile-nav" aria-label="Main navigation">
       <button type="button" className={activeNav==='home'?'active':''} aria-current={activeNav==='home'?'page':undefined} onClick={()=>setActiveNav('home')} aria-label="Home"><Icon name="home"/><small>Home</small></button>
-      <button type="button" className={activeNav==='search'?'active':''} aria-current={activeNav==='search'?'page':undefined} onClick={()=>setActiveNav('search')} aria-label="Explore"><Icon name="search"/><small>Explore</small></button>
+      <button type="button" className={activeNav==='communities'?'active':''} aria-current={activeNav==='communities'?'page':undefined} onClick={()=>setActiveNav('communities')} aria-label="Communities"><Icon name="users"/><small>Communities</small></button>
       <button type="button" className={`mobile-nav-create ${activeNav==='reels'?'active':''}`} aria-current={activeNav==='reels'?'page':undefined} onClick={()=>{if(!session){setAuthMode('login');setAuthOpen(true);return;}setActiveNav('reels');setCreateReelRequest(value=>value+1);}} aria-label="Create video"><Icon name="plus"/><small>Create</small></button>
-      <button type="button" className={activeNav==='heart'?'active':''} aria-current={activeNav==='heart'?'page':undefined} onClick={()=>{if(!session){setAuthMode('login');setAuthOpen(true);return}setActiveNav('heart')}} aria-label="Notifications"><Icon name="bell"/><small>Notifications</small>{unreadNotificationCount>0&&<i className="nav-count">{unreadNotificationCount>99?'99+':unreadNotificationCount}</i>}</button>
-      <button type="button" className={activeNav==='user'?'active':''} aria-current={activeNav==='user'?'page':undefined} onClick={()=>{if(!session){setAuthMode('login');setAuthOpen(true);return}setActiveNav('user')}} aria-label="Account"><Icon name="user"/><small>Account</small></button>
+      <button type="button" className={activeNav==='send'?'active':''} aria-current={activeNav==='send'?'page':undefined} onClick={()=>{if(!session){setAuthMode('login');setAuthOpen(true);return;}setActiveNav('send')}} aria-label="Inbox"><Icon name="message-circle"/><small>Inbox</small></button>
+      <button type="button" className={activeNav==='user'?'active':''} aria-current={activeNav==='user'?'page':undefined} onClick={()=>{if(!session){setAuthMode('login');setAuthOpen(true);return;}setActiveNav('user')}} aria-label="Profile"><Icon name="user"/><small>Profile</small></button>
     </nav>
 
     {activeCallUi&&(activeNav!=='send'||!selectedChat)&&<div className="modal-backdrop wisal-global-call"><section className="wisal-call-panel" onClick={e=>e.stopPropagation()}><div className="wisal-call-videos">{activeCallUi.callMode==='video'&&<><video ref={globalRemoteVideoRef} autoPlay playsInline className="wisal-remote-video"/><video ref={globalLocalVideoRef} autoPlay muted playsInline className="wisal-local-video"/></>}{activeCallUi.callMode==='audio'&&<div className="wisal-audio-avatar"><Avatar name={displayName} url={profile?.avatar_url} size="xl"/></div>}</div><b>{activeCallUi.callMode==='video'?'Video call':'Voice call'}</b><span>{activeCallUi.callStatus||'Connecting…'}</span><div className="wisal-call-controls">{activeCallUi.callMode==='video'&&<button onClick={activeCallUi.toggleCamera}>{activeCallUi.cameraOn?'Camera off':'Camera on'}</button>}<button onClick={activeCallUi.toggleMute}>{activeCallUi.muted?'Unmute':'Mute'}</button><button className="decline" onClick={activeCallUi.endCall}>End call</button></div></section></div>}
