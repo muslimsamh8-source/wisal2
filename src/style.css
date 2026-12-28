@@ -1562,3 +1562,11 @@ input:focus,textarea:focus{outline-color:#9fc9bd}
 .reels-page .tiktok-editor .editor-tool-content input[type=range]{accent-color:#68c9b4;cursor:pointer}
 .reels-page .tiktok-editor .editor-tool-content input[type=range]:focus-visible{outline:2px solid #68c9b4;outline-offset:4px}
 @media(max-width:700px){.reels-page .tiktok-editor .editor-tool-content .editor-volume{grid-template-columns:minmax(0,1fr) auto;gap:5px 9px}.reels-page .tiktok-editor .editor-tool-content .editor-volume input[type=range]{grid-column:1/-1;min-height:28px}}
+
+
+/* One-tap adjustment buttons inside the video editor */
+.reels-page .tiktok-editor .editor-quick-adjust{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:2px 0 8px}
+.reels-page .tiktok-editor .editor-quick-adjust button{min-height:38px;padding:7px 8px;border:1px solid #3b4650;border-radius:8px;background:#252d34;color:#edf3f5;font-size:11px;font-weight:700;cursor:pointer}
+.reels-page .tiktok-editor .editor-quick-adjust button:active{background:#203a36;border-color:#68c9b4;color:#b7f2e5}
+.reels-page .tiktok-editor .editor-quick-adjust button:focus-visible{outline:2px solid #68c9b4;outline-offset:2px}
+@media(max-width:700px){.reels-page .tiktok-editor .editor-quick-adjust{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.reels-page .tiktok-editor .editor-quick-adjust button{min-height:42px;font-size:12px}}
