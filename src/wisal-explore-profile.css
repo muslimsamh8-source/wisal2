@@ -1054,3 +1054,23 @@ a{color:#9CCBFA}
   outline-offset:3px;
 }
 .app-shell #main-content:focus{outline:none;}
+
+
+/* Respect operating-system reduced-motion preferences throughout Wisal. */
+@media (prefers-reduced-motion: reduce){
+  .app-shell *,
+  .app-shell *::before,
+  .app-shell *::after{
+    scroll-behavior:auto!important;
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+    transition-delay:0ms!important;
+  }
+  .app-shell .reels-feed{
+    scroll-snap-type:y proximity!important;
+  }
+  .app-shell button:active:not(:disabled){
+    transform:none!important;
+  }
+}
