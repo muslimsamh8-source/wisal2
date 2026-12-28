@@ -1830,3 +1830,52 @@ input:focus,textarea:focus{outline-color:#9fc9bd}
 .multi-clip-trim input{width:100%;min-width:0;height:22px;margin:0;accent-color:#22b7a5;touch-action:pan-x;cursor:ew-resize}
 .multi-clip-trim-duration{grid-column:1/-1;text-align:right;font-size:9px}
 @media(max-width:700px){.multi-clip-trim{padding-left:21px;gap:6px}.multi-clip-trim input{height:28px;min-height:28px}.multi-clip-trim label{font-size:10px}}
+
+
+/* WISAAL brand palette: Modern Blue */
+:root{
+  --purple:#1D4ED8;
+  --purple-dark:#1E40AF;
+  --ink:#172554;
+  --muted:#64748B;
+  --line:#E2E8F0;
+  --card:#FFFFFF;
+  --page:#F8FAFC;
+  --soft-purple:#EFF6FF;
+  --brand:#1D4ED8;
+  --brand-strong:#1E40AF;
+  --brand-soft:#EFF6FF;
+  --brand-tint:#DBEAFE;
+  --accent:#60A5FA;
+}
+body,.app-shell{background:#F8FAFC;color:#172554}
+.brand-mark,.auth-brand-icon,.wa-welcome-mark{background:linear-gradient(145deg,#3B82F6,#1D4ED8);box-shadow:0 6px 16px #1D4ED82b}
+.welcome-row .eyebrow,.welcome-row h1 span,.section-heading button,.feed-title span,.note-spark{color:#1D4ED8}
+.welcome-orb{background:linear-gradient(145deg,#DBEAFE,#EFF6FF);color:#1D4ED8}
+.nav-item.active,.nav-item:hover,.person-row button,.person-row>button,.wa-new-chat,.wa-welcome button{background:#EFF6FF;color:#1D4ED8}
+.btn-primary,.instagram-auth .auth-submit,.public-follow-btn{background:#1D4ED8;color:#fff;box-shadow:0 4px 12px #1D4ED82b}
+.btn-primary:hover,.instagram-auth .auth-submit:hover{background:#1E40AF}
+.btn-outline{border-color:#BFDBFE;color:#1D4ED8}
+.story-ring{background:conic-gradient(from 25deg,#1D4ED8,#60A5FA,#93C5FD,#1D4ED8)}
+.story-ring.own{background:#EFF6FF}
+.story-ring.own span{color:#1D4ED8}
+.story-ring span{color:#1D4ED8;background:#EFF6FF}
+.avatar{background:linear-gradient(145deg,#DBEAFE,#BFDBFE);color:#1E40AF}
+.avatar.ring,.public-avatar-wrap{outline-color:#1D4ED8}
+.action:hover,.comment-input button,.auth-switch button,.public-profile-tabs>button.active,.public-profile-tabs>span.active{color:#1D4ED8}
+.action.liked,.action.liked svg{color:#E85D75}
+.chat-bubble.mine{background:#1D4ED8;color:#fff}
+.wa-chat-row.active,.wa-chat-row:hover,.notification-row.unread{background:#EFF6FF}
+.wa-compose button{background:#1D4ED8}
+.wa-message.mine{background:#DBEAFE;color:#172554}
+.wa-message-area{background-color:#F8FAFC}
+.profile-text-tile,.public-text-tile{background:linear-gradient(145deg,#EFF6FF,#DBEAFE);color:#1E3A8A}
+.profile-tabs button.active,.profile-tab.active{color:#1D4ED8;border-color:#1D4ED8}
+input:focus,textarea:focus,.page-search:focus{outline-color:#60A5FA}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:#60A5FA}
+.mobile-nav button.active{color:#1D4ED8}
+.mobile-nav button.mobile-nav-create svg{background:#1D4ED8;color:#fff}
+.mobile-nav button.mobile-nav-create.active svg{background:#1E40AF;color:#fff}
+.mobile-nav button:last-child.active svg{background:#1D4ED8;color:#fff}
+.multi-clip-item.active{border-color:#3B82F6;background:#172c4b55}
+.multi-clip-trim input{accent-color:#3B82F6}
