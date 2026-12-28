@@ -74,3 +74,24 @@ test('builds the same composable filter string for preview and export', () => {
 test('uses safe neutral defaults for missing or invalid adjustments', () => {
   assert.equal(buildEditorFilter({ none: 'none' }, 'missing', { brightness: NaN }), 'none brightness(1) contrast(1) saturate(1) sepia(0)');
 });
+
+
+import { getTextKeyframeValues, upsertTextKeyframe } from '../src/editorTimeline.js';
+
+test('interpolates text keyframe properties between animation points', () => {
+  const layer = { keyframes: [
+    { time: 0, x: 0, y: 0, scale: 1, opacity: 1 },
+    { time: 2, x: 40, y: -20, scale: 2, opacity: 0.5 }
+  ] };
+  assert.deepEqual(getTextKeyframeValues(layer, 1), { x: 20, y: -10, scale: 1.5, opacity: 0.75 });
+  assert.deepEqual(getTextKeyframeValues(layer, 3), { x: 40, y: -20, scale: 2, opacity: 0.5 });
+});
+
+test('adds or replaces a text keyframe at the selected tenth of a second', () => {
+  const layer = { keyframes: [{ time: 1, x: 0, y: 0, scale: 1, opacity: 1 }] };
+  const updated = upsertTextKeyframe(layer, 1.04, { x: 25 });
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0].time, 1);
+  assert.equal(updated[0].x, 25);
+  assert.equal(getTextKeyframeValues({ keyframes: updated }, 1).x, 25);
+});
