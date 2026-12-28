@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabase';
-import { buildEditorFilter, createTimelineClip, getTextKeyframeValues, isOverlayVisible, isTextLayerVisible, moveTimelineClip, removeTimelineClip, upsertTextKeyframe } from './editorTimeline';
+import { buildEditorFilter, createTimelineClip, getAudioFadeGain, getTextKeyframeValues, isOverlayVisible, isTextLayerVisible, moveTimelineClip, removeTimelineClip, upsertTextKeyframe } from './editorTimeline';
 
 const initials = (name='') => name.trim().slice(0,1) || 'W';
 const authRedirectUrl = () => new URL(import.meta.env.BASE_URL || '/', window.location.origin).toString();
@@ -59,6 +59,10 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const [musicFile,setMusicFile] = useState(null);
   const [musicPreviewUrl,setMusicPreviewUrl] = useState('');
   const [musicVolume,setMusicVolume] = useState(0.8);
+  const [videoFadeIn,setVideoFadeIn] = useState(0);
+  const [videoFadeOut,setVideoFadeOut] = useState(0);
+  const [musicFadeIn,setMusicFadeIn] = useState(0);
+  const [musicFadeOut,setMusicFadeOut] = useState(0);
   const [playhead,setPlayhead] = useState(0);
   const [clipSegments,setClipSegments] = useState([]);
   const [activeSegmentId,setActiveSegmentId] = useState(null);
@@ -207,7 +211,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   function resetEditor() {
     setEditorTool('trim');setOverlayText('');setTextLayers([]);setActiveTextLayerId(null);setStickerLayers([]);setActiveStickerId(null);setSelectedFilter('none');setColorAdjustments({brightness:1,contrast:1,saturation:1,warmth:0});setPlaybackSpeed(1);setCropMode('cover');setVideoVolume(1);setEditorRotation(0);setEditorMirror(false);setTextPosition('center');setTextColor('#ffffff');setTrimStart(0);setTrimEnd(videoDuration);
     if(creatorVideoRef.current){creatorVideoRef.current.playbackRate=1;creatorVideoRef.current.volume=1;creatorVideoRef.current.pause();}
-    setEditorPlaying(false);setClipSegments(videoDuration?[{id:1,start:0,end:videoDuration}]:[]);setActiveSegmentId(1);setMusicFile(null);setMusicPreviewUrl('');setMusicVolume(.8);setPlayhead(0);
+    setEditorPlaying(false);setClipSegments(videoDuration?[{id:1,start:0,end:videoDuration}]:[]);setActiveSegmentId(1);setMusicFile(null);setMusicPreviewUrl('');setMusicVolume(.8);setVideoFadeIn(0);setVideoFadeOut(0);setMusicFadeIn(0);setMusicFadeOut(0);setPlayhead(0);
   }
 
   function addTextLayer() {
@@ -300,7 +304,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     const hasEdits=sources.length>1||trimStart>0.05||trimEnd<videoDuration-0.1||
       clipSegments.length>1||(clipSegments[0]&&(clipSegments[0].start>0.05||clipSegments[0].end<videoDuration-0.1))||
       playbackSpeed!==1||selectedFilter!=='none'||textLayers.some(layer=>layer.text.trim())||
-      cropMode!=='cover'||editorRotation!==0||editorMirror||musicFile||transitionDuration>0;
+      cropMode!=='cover'||editorRotation!==0||editorMirror||musicFile||transitionDuration>0||videoFadeIn>0||videoFadeOut>0||musicFadeIn>0||musicFadeOut>0||stickerLayers.length>0;
     if(!hasEdits)return file;
     if(!window.MediaRecorder)throw new Error('Video export is not supported in this browser. Try Chrome on Android.');
     const video=document.createElement('video');
@@ -349,6 +353,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
         audioDestination.stream.getAudioTracks().forEach(track=>outputStream.addTrack(track));
         video.muted=false;video.volume=1;await audioContext.resume();
       }else{
+        if(videoFadeIn>0||videoFadeOut>0||musicFadeIn>0||musicFadeOut>0)throw new Error('Audio fades require Web Audio support. Please use the latest Chrome on Android.');
         if(sources.length>1)throw new Error('This browser cannot safely mix audio across multiple clips. Try the latest Chrome on Android.');
         const capture=video.captureStream||video.mozCaptureStream;
         if(capture){sourceStream=capture.call(video);sourceStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));}
@@ -375,12 +380,16 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
       });
       let activeExportClipId=exportJobs[0].clip.id;
       let activeExportJob=exportJobs[0];
+      let completedOutputDuration=0;
+      const totalOutputDuration=exportJobs.reduce((sum,job)=>sum+(job.end-job.start)/playbackSpeed,0);
       const drawFrame=()=>{
         if(video.readyState>=2&&video.videoWidth&&video.videoHeight){
           const width=canvas.width,height=canvas.height,rotation=((editorRotation%360)+360)%360;
           ctx.save();ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);
           const elapsed=activeExportJob?Math.max(0,video.currentTime-activeExportJob.start):0;
           const remaining=activeExportJob?Math.max(0,activeExportJob.end-video.currentTime):0;
+          if(videoGain&&activeExportJob){const segmentDuration=activeExportJob.end-activeExportJob.start;videoGain.gain.setTargetAtTime(getAudioFadeGain(elapsed,segmentDuration,videoFadeIn,videoFadeOut,videoVolume),audioContext.currentTime,.015);}
+          if(musicGain){const outputTime=completedOutputDuration+elapsed/playbackSpeed;musicGain.gain.setTargetAtTime(getAudioFadeGain(outputTime,totalOutputDuration,musicFadeIn,musicFadeOut,musicVolume),audioContext.currentTime,.015);}
           const fadeProgress=transitionDuration>0&&activeExportJob?Math.max(0,Math.min(1,elapsed/transitionDuration,remaining/transitionDuration)):1;
           const edgeProgress=1-fadeProgress;
           const zoomScale=transitionStyle==='zoom'?1+edgeProgress*.16:1;
@@ -434,6 +443,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
           const cleanup=()=>{video.removeEventListener('timeupdate',check);video.removeEventListener('error',failed);};
           video.addEventListener('timeupdate',check);video.addEventListener('error',failed);check();
         });
+        completedOutputDuration+=(job.end-job.start)/playbackSpeed;
       }
       if(recorder.state==='recording')recorder.stop();
       const blob=await finished;
@@ -593,7 +603,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
         {editorTool==='filters'&&<div className="editor-tool-content"><b>Filters</b><div className="editor-choice-row">{Object.keys(editorFilters).map(name=><button type="button" className={selectedFilter===name?'selected':''} onClick={()=>setSelectedFilter(name)}>{name[0].toUpperCase()+name.slice(1)}</button>)}</div></div>}
         {editorTool==='speed'&&<div className="editor-tool-content"><b>Playback speed</b><div className="editor-choice-row">{[.5,.75,1,1.5,2].map(value=><button type="button" className={playbackSpeed===value?'selected':''} onClick={()=>{setPlaybackSpeed(value);if(creatorVideoRef.current)creatorVideoRef.current.playbackRate=value}}>{value}×</button>)}</div><small>Speed change is applied when the edited video is exported.</small></div>}
         {editorTool==='crop'&&<div className="editor-tool-content"><b>Frame</b><div className="editor-choice-row"><button type="button" className={cropMode==='cover'?'selected':''} onClick={()=>setCropMode('cover')}>Fill</button><button type="button" className={cropMode==='contain'?'selected':''} onClick={()=>setCropMode('contain')}>Fit</button></div><small>Preview framing control.</small></div>}
-        {editorTool==='sound'&&<div className="editor-tool-content"><b>Audio mixer</b><label className="editor-volume">Original audio <input type="range" min="0" max="1" step=".05" value={videoVolume} onChange={e=>{const value=Number(e.target.value);setVideoVolume(value);if(creatorVideoRef.current)creatorVideoRef.current.volume=value}}/></label><div className="editor-choice-row"><button type="button" onClick={()=>{setVideoVolume(0);if(creatorVideoRef.current)creatorVideoRef.current.volume=0}}>Mute clip</button><button type="button" onClick={()=>{setVideoVolume(1);if(creatorVideoRef.current)creatorVideoRef.current.volume=1}}>Restore audio</button><button type="button" onClick={()=>audioInputRef.current?.click()}>＋ Add music</button></div>{musicFile&&<><small>Track: {musicFile.name}</small><label className="editor-volume">Music volume <input type="range" min="0" max="1" step=".05" value={musicVolume} onChange={e=>setMusicVolume(Number(e.target.value))}/></label><audio controls src={musicPreviewUrl}/><button type="button" onClick={()=>{URL.revokeObjectURL(musicPreviewUrl);setMusicPreviewUrl('');setMusicFile(null)}}>Remove music track</button></>}<small>Music is added as a separate audio layer and included in export when supported by the browser.</small></div>}
+        {editorTool==='sound'&&<div className="editor-tool-content"><b>Audio mixer</b><label className="editor-volume">Original audio <b>{Math.round(videoVolume*100)}%</b><input type="range" min="0" max="1" step=".05" value={videoVolume} onChange={e=>{const value=Number(e.target.value);setVideoVolume(value);if(creatorVideoRef.current)creatorVideoRef.current.volume=value}}/></label><div className="editor-audio-fades"><label>Clip fade in <b>{videoFadeIn.toFixed(1)}s</b><input type="range" min="0" max="3" step=".1" value={videoFadeIn} onChange={e=>setVideoFadeIn(Number(e.target.value))}/></label><label>Clip fade out <b>{videoFadeOut.toFixed(1)}s</b><input type="range" min="0" max="3" step=".1" value={videoFadeOut} onChange={e=>setVideoFadeOut(Number(e.target.value))}/></label></div><div className="editor-choice-row"><button type="button" onClick={()=>{setVideoVolume(0);if(creatorVideoRef.current)creatorVideoRef.current.volume=0}}>Mute clip</button><button type="button" onClick={()=>{setVideoVolume(1);if(creatorVideoRef.current)creatorVideoRef.current.volume=1}}>Restore audio</button><button type="button" onClick={()=>audioInputRef.current?.click()}>＋ Add music</button></div>{musicFile&&<><small>Track: {musicFile.name}</small><label className="editor-volume">Music volume <b>{Math.round(musicVolume*100)}%</b><input type="range" min="0" max="1" step=".05" value={musicVolume} onChange={e=>setMusicVolume(Number(e.target.value))}/></label><div className="editor-audio-fades"><label>Music fade in <b>{musicFadeIn.toFixed(1)}s</b><input type="range" min="0" max="5" step=".1" value={musicFadeIn} onChange={e=>setMusicFadeIn(Number(e.target.value))}/></label><label>Music fade out <b>{musicFadeOut.toFixed(1)}s</b><input type="range" min="0" max="5" step=".1" value={musicFadeOut} onChange={e=>setMusicFadeOut(Number(e.target.value))}/></label></div><audio controls src={musicPreviewUrl}/><button type="button" onClick={()=>{URL.revokeObjectURL(musicPreviewUrl);setMusicPreviewUrl('');setMusicFile(null);setMusicFadeIn(0);setMusicFadeOut(0)}}>Remove music track</button></>}<small>Audio fades and mixing are rendered into the exported video using Web Audio. Fade controls require a browser with Web Audio support.</small></div>}
         {editorTool==='transform'&&<div className="editor-tool-content"><b>Adjust & framing</b><p>Fine-tune the image. These color values are applied to the live preview and final export.</p><div className="editor-look-presets" aria-label="Color look presets">
           <button type="button" className={selectedFilter==='none'?'selected':''} onClick={()=>{setSelectedFilter('none');setColorAdjustments({brightness:1,contrast:1,saturation:1,warmth:0})}}>Natural</button>
           <button type="button" className={selectedFilter==='vivid'?'selected':''} onClick={()=>{setSelectedFilter('vivid');setColorAdjustments({brightness:1.02,contrast:1.08,saturation:1.08,warmth:0})}}>Vivid</button>
