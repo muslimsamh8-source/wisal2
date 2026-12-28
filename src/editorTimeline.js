@@ -41,3 +41,12 @@ export function isTextLayerVisible(layer, clipId, currentTime) {
   if (layer.clipId != null && layer.clipId !== clipId) return false;
   return Number.isFinite(currentTime) && currentTime >= layer.start && currentTime <= layer.end;
 }
+
+export function buildEditorFilter(filters, selectedFilter, adjustments = {}) {
+  const preset = filters?.[selectedFilter] || 'none';
+  const brightness = Number.isFinite(adjustments.brightness) ? adjustments.brightness : 1;
+  const contrast = Number.isFinite(adjustments.contrast) ? adjustments.contrast : 1;
+  const saturation = Number.isFinite(adjustments.saturation) ? adjustments.saturation : 1;
+  const warmth = Number.isFinite(adjustments.warmth) ? adjustments.warmth : 0;
+  return [preset, `brightness(${brightness})`, `contrast(${contrast})`, `saturate(${saturation})`, `sepia(${warmth})`].join(' ');
+}
