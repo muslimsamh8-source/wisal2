@@ -1373,3 +1373,34 @@ input:focus,textarea:focus{outline-color:#9fc9bd}
 .auto-caption-panel>button{justify-self:start;min-height:38px;padding:9px 14px;border:1px solid #4eb8aa!important;border-radius:9px;background:#17645c!important;color:#fff!important;font-weight:750}
 .auto-caption-panel>button:disabled{opacity:.55;cursor:wait}
 .auto-caption-panel>small[role="status"]{color:#a8e5d9;font-size:10px;line-height:1.5}
+
+/* Solid professional editor controls — remove glass effects from the video editor */
+.reels-page .tiktok-editor,.reels-page .tiktok-editor *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.reels-page .tiktok-editor button{box-shadow:none!important;text-shadow:none}
+.reels-page .tiktok-editor .tiktok-editor-top{background:#17191d;border-bottom:1px solid #30343b}
+.reels-page .tiktok-editor .editor-history-actions>button{display:inline-grid;place-items:center;background:#292d34;border:1px solid #3b414a;border-radius:9px;color:#e8ebef;font-size:18px}
+.reels-page .tiktok-editor .editor-history-actions>button.tiktok-next{background:#23877d;border-color:#23877d;color:#fff;font-size:11px;font-weight:800}
+.reels-page .tiktok-editor .tiktok-tool-rail{gap:7px;padding:8px;border:1px solid #30343b;border-radius:13px;background:#1b1e23}
+.reels-page .tiktok-editor .tiktok-tool-rail button{min-height:58px;border:1px solid #343a43;border-radius:10px;background:#252a31;color:#b9c0c9;transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s ease}
+.reels-page .tiktok-editor .tiktok-tool-rail button.active{background:#174c48;border-color:#299b8e;color:#fff}
+.reels-page .tiktok-editor .tiktok-tool-rail button>span{font-size:20px}
+.reels-page .tiktok-editor .tiktok-tool-rail button small{font-size:9px;font-weight:700;letter-spacing:.01em}
+.reels-page .tiktok-editor .tiktok-tool-panel{background:#17191d;border-top:1px solid #30343b}
+.reels-page .tiktok-editor .editor-tool-content>button,.reels-page .tiktok-editor .editor-choice-row button,.reels-page .tiktok-editor .editor-transport button,.reels-page .tiktok-editor .multi-clip-heading button,.reels-page .tiktok-editor .multi-clip-row>button{background:#292e35;border:1px solid #414852;border-radius:8px;color:#edf0f3}
+.reels-page .tiktok-editor .editor-choice-row button.selected{background:#174c48;border-color:#299b8e;color:#fff}
+.reels-page .tiktok-editor textarea{background:#22262c;border:1px solid #414852;border-radius:9px;color:#f4f6f8}
+.reels-page .tiktok-editor input[type="range"]{accent-color:#299b8e}
+.reels-page .tiktok-editor .editor-timeline,.reels-page .tiktok-editor .multi-clip-strip{background:#1b1e23;border:1px solid #343a43;border-radius:11px}
+.reels-page .tiktok-editor .creator-share{background:#23877d!important;border:1px solid #23877d!important;border-radius:10px;color:#fff!important;font-weight:800}
+.reels-page .tiktok-editor button:focus-visible{outline:2px solid #67d8c9;outline-offset:2px}
+@media(max-width:700px){
+ .reels-page .tiktok-editor .tiktok-workspace{flex-direction:column;align-items:stretch;gap:9px;padding:8px 10px}
+ .reels-page .tiktok-editor .tiktok-preview-column{width:100%}
+ .reels-page .tiktok-editor .tiktok-tool-rail{order:-1;width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:7px}
+ .reels-page .tiktok-editor .tiktok-tool-rail button{width:100%;min-height:52px;padding:5px 2px;gap:3px}
+ .reels-page .tiktok-editor .tiktok-tool-rail button>span{font-size:18px}
+ .reels-page .tiktok-editor .tiktok-tool-rail button small{font-size:8px}
+ .reels-page .tiktok-editor .editor-preview-stage{width:min(76vw,340px);height:min(39dvh,390px)}
+ .reels-page .tiktok-editor .editor-timeline{width:100%;max-width:420px}
+ .reels-page .tiktok-editor .tiktok-tool-panel{padding:12px 12px 18px}
+}
