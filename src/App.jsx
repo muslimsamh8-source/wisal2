@@ -951,6 +951,36 @@ export default function App() {
   const [videoDuration,setVideoDuration] = useState(0);
   const mediaPreviewUrl=useMemo(()=>postMediaFile?URL.createObjectURL(postMediaFile):null,[postMediaFile]);
   useEffect(()=>()=>{if(mediaPreviewUrl)URL.revokeObjectURL(mediaPreviewUrl)},[mediaPreviewUrl]);
+
+  // Keep keyboard focus inside the media studio while it is open.
+  useEffect(()=>{
+    if(!mediaEditorOpen)return;
+    const dialog=document.querySelector('.media-editor-backdrop .media-editor');
+    if(!dialog)return;
+    const previousFocus=document.activeElement;
+    const focusable=()=>Array.from(dialog.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])'));
+    const first=focusable()[0];
+    first?.focus();
+    const handleKeyDown=(event)=>{
+      if(event.key==='Escape'){
+        event.preventDefault();
+        setMediaEditorOpen(false);
+        return;
+      }
+      if(event.key!=='Tab')return;
+      const items=focusable();
+      if(!items.length){event.preventDefault();dialog.focus();return;}
+      const firstItem=items[0];
+      const lastItem=items[items.length-1];
+      if(event.shiftKey&&document.activeElement===firstItem){event.preventDefault();lastItem.focus();}
+      else if(!event.shiftKey&&document.activeElement===lastItem){event.preventDefault();firstItem.focus();}
+    };
+    document.addEventListener('keydown',handleKeyDown);
+    return ()=>{
+      document.removeEventListener('keydown',handleKeyDown);
+      if(previousFocus&&typeof previousFocus.focus==='function'&&previousFocus.isConnected)previousFocus.focus();
+    };
+  },[mediaEditorOpen]);
   const mediaFilters = {none:'none',vivid:'saturate(1.45) contrast(1.08)',warm:'sepia(.22) saturate(1.2)',mono:'grayscale(1)',fade:'contrast(.88) brightness(1.08) saturate(.75)'};
 
   const [postMenuId,setPostMenuId] = useState(null);
