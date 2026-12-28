@@ -251,7 +251,15 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     });
     const loadSource=async clip=>{
       const url=URL.createObjectURL(clip.file);sourceUrls.push(url);
-      video.pause();video.src=url;video.load();await waitForMetadata();
+      video.pause();
+      await new Promise((resolve,reject)=>{
+        const loaded=()=>{cleanup();resolve();};
+        const failed=()=>{cleanup();reject(new Error('Could not read one of the selected videos. Try MP4 or WebM.'));};
+        const cleanup=()=>{video.removeEventListener('loadedmetadata',loaded);video.removeEventListener('error',failed);};
+        video.addEventListener('loadedmetadata',loaded,{once:true});
+        video.addEventListener('error',failed,{once:true});
+        video.src=url;video.load();
+      });
       if(!video.videoWidth||!video.videoHeight)throw new Error('A selected video has invalid dimensions.');
     };
     try {
