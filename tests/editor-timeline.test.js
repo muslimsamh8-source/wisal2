@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createTimelineClip, getTimelineDuration, moveTimelineClip, removeTimelineClip, updateTimelineClipTrim } from '../src/editorTimeline.js';
+
+const file = name => ({ name, type: 'video/mp4' });
+const clip = (id, duration) => ({ id, file: file(id), duration, trimStart: 0, trimEnd: duration });
+
+test('creates a clip with a bounded initial trim range', () => {
+  const item = createTimelineClip(file('a.mp4'), 8, 'a');
+  assert.deepEqual({ id: item.id, duration: item.duration, trimStart: item.trimStart, trimEnd: item.trimEnd }, { id: 'a', duration: 8, trimStart: 0, trimEnd: 8 });
+});
+
+test('rejects missing files and invalid durations', () => {
+  assert.throws(() => createTimelineClip(null, 8), TypeError);
+  assert.throws(() => createTimelineClip(file('a.mp4'), 0), RangeError);
+});
+
+test('reorders clips without mutating the original list', () => {
+  const original = [clip('a', 3), clip('b', 4), clip('c', 5)];
+  const reordered = moveTimelineClip(original, 0, 2);
+  assert.deepEqual(reordered.map(item => item.id), ['b', 'c', 'a']);
+  assert.deepEqual(original.map(item => item.id), ['a', 'b', 'c']);
+});
+
+test('rejects invalid reorder positions', () => {
+  assert.throws(() => moveTimelineClip([clip('a', 2)], 0, 1), RangeError);
+});
+
+test('removes only the requested clip', () => {
+  assert.deepEqual(removeTimelineClip([clip('a', 2), clip('b', 3)], 'a').map(item => item.id), ['b']);
+});
+
+test('updates one clip trim and preserves other clips', () => {
+  const original = [clip('a', 8), clip('b', 5)];
+  const updated = updateTimelineClipTrim(original, 'a', 1, 6);
+  assert.deepEqual([updated[0].trimStart, updated[0].trimEnd], [1, 6]);
+  assert.equal(updated[1], original[1]);
+});
+
+test('rejects trim ranges outside source or shorter than 0.15 seconds', () => {
+  assert.throws(() => updateTimelineClipTrim([clip('a', 8)], 'a', -1, 4), RangeError);
+  assert.throws(() => updateTimelineClipTrim([clip('a', 8)], 'a', 2, 2.1), RangeError);
+  assert.throws(() => updateTimelineClipTrim([clip('a', 8)], 'a', 1, 9), RangeError);
+});
+
+test('calculates total timeline duration after individual trims', () => {
+  const clips = updateTimelineClipTrim([clip('a', 8), clip('b', 5)], 'a', 1, 6);
+  assert.equal(getTimelineDuration(clips), 10);
+});
