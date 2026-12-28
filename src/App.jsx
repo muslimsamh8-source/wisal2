@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabase';
-import { createTimelineClip, isTextLayerVisible, moveTimelineClip, removeTimelineClip } from './editorTimeline';
+import { buildEditorFilter, createTimelineClip, isTextLayerVisible, moveTimelineClip, removeTimelineClip } from './editorTimeline';
 
 const initials = (name='') => name.trim().slice(0,1) || 'W';
 const authRedirectUrl = () => new URL(import.meta.env.BASE_URL || '/', window.location.origin).toString();
@@ -42,6 +42,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const [textLayers,setTextLayers] = useState([]);
   const [activeTextLayerId,setActiveTextLayerId] = useState(null);
   const [selectedFilter,setSelectedFilter] = useState('none');
+  const [colorAdjustments,setColorAdjustments] = useState({brightness:1,contrast:1,saturation:1,warmth:0});
   const [transitionDuration,setTransitionDuration] = useState(0.35);
   const [transitionStyle,setTransitionStyle] = useState('fade');
   const [playbackSpeed,setPlaybackSpeed] = useState(1);
@@ -66,6 +67,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const videoInputRef = useRef(null);
   const audioInputRef = useRef(null);
   const editorFilters = {none:'none',vivid:'saturate(1.35) contrast(1.08)',warm:'sepia(.22) saturate(1.18)',mono:'grayscale(1)',cinema:'contrast(1.18) saturate(.82) brightness(.94)'};
+  const editorVisualFilter = buildEditorFilter(editorFilters,selectedFilter,colorAdjustments);
 
   const [commentText,setCommentText] = useState({});
   const [openComments,setOpenComments] = useState(null);
@@ -196,7 +198,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   }
 
   function resetEditor() {
-    setEditorTool('trim');setOverlayText('');setTextLayers([]);setActiveTextLayerId(null);setSelectedFilter('none');setPlaybackSpeed(1);setCropMode('cover');setVideoVolume(1);setEditorRotation(0);setEditorMirror(false);setTextPosition('center');setTextColor('#ffffff');setTrimStart(0);setTrimEnd(videoDuration);
+    setEditorTool('trim');setOverlayText('');setTextLayers([]);setActiveTextLayerId(null);setSelectedFilter('none');setColorAdjustments({brightness:1,contrast:1,saturation:1,warmth:0});setPlaybackSpeed(1);setCropMode('cover');setVideoVolume(1);setEditorRotation(0);setEditorMirror(false);setTextPosition('center');setTextColor('#ffffff');setTrimStart(0);setTrimEnd(videoDuration);
     if(creatorVideoRef.current){creatorVideoRef.current.playbackRate=1;creatorVideoRef.current.volume=1;creatorVideoRef.current.pause();}
     setEditorPlaying(false);setClipSegments(videoDuration?[{id:1,start:0,end:videoDuration}]:[]);setActiveSegmentId(1);setMusicFile(null);setMusicPreviewUrl('');setMusicVolume(.8);setPlayhead(0);
   }
@@ -356,7 +358,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
           const zoomScale=transitionStyle==='zoom'?1+edgeProgress*.16:1;
           const slideOffset=transitionStyle==='slide'?((elapsed<transitionDuration?1-elapsed/transitionDuration:0)-(remaining<transitionDuration?1-remaining/transitionDuration:0))*width:0;
           ctx.translate(width/2+slideOffset,height/2);ctx.rotate(rotation*Math.PI/180);ctx.scale((editorMirror?-1:1)*zoomScale,zoomScale);
-          ctx.filter=editorFilters[selectedFilter]||'none';
+          ctx.filter=editorVisualFilter;
           const viewW=rotation%180===0?width:height,viewH=rotation%180===0?height:width;
           const scale=(cropMode==='contain'?Math.min:Math.max)(viewW/video.videoWidth,viewH/video.videoHeight);
           const drawW=video.videoWidth*scale,drawH=video.videoHeight*scale;
@@ -511,7 +513,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
               {timelineClips.length>0&&<div className="multi-clip-strip"><div className="multi-clip-heading"><b>Media library · {timelineClips.length}</b><button type="button" onClick={()=>videoInputRef.current?.click()}>＋ Add clips</button></div>{timelineClips.map((clip,index)=><div className={'multi-clip-row '+(clip.id===activeTimelineClipId?'active':'')} key={clip.id}><button type="button" className="multi-clip-select" onClick={()=>selectTimelineClip(clip)}><b>{index+1}. {clip.file.name}</b><small>{clip.duration.toFixed(1)}s</small></button><button type="button" aria-label={'Move '+clip.file.name+' earlier'} disabled={index===0} onClick={()=>reorderTimelineClip(index,-1)}>↑</button><button type="button" aria-label={'Move '+clip.file.name+' later'} disabled={index===timelineClips.length-1} onClick={()=>reorderTimelineClip(index,1)}>↓</button><button type="button" aria-label={'Remove '+clip.file.name} onClick={()=>deleteTimelineClip(clip.id)}>×</button></div>)}</div>}
               <div className="editor-preview-stage">
                 <video ref={creatorVideoRef} src={videoPreviewUrl} controls playsInline preload="metadata"
-                  style={{filter:editorFilters[selectedFilter],objectFit:cropMode,transform:`rotate(${editorRotation}deg) scaleX(${editorMirror?-1:1})`}}
+                  style={{filter:editorVisualFilter,objectFit:cropMode,transform:`rotate(${editorRotation}deg) scaleX(${editorMirror?-1:1})`}}
                   onLoadedMetadata={e=>{const duration=e.currentTarget.duration||0;setVideoDuration(duration);setTrimStart(0);setTrimEnd(duration);setClipSegments([{id:1,start:0,end:duration}]);setActiveSegmentId(1);e.currentTarget.playbackRate=playbackSpeed;e.currentTarget.volume=videoVolume}}
                   onTimeUpdate={e=>setPlayhead(e.currentTarget.currentTime)}
                   onPlay={()=>setEditorPlaying(true)} onPause={()=>setEditorPlaying(false)}/>
@@ -553,7 +555,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
         {editorTool==='speed'&&<div className="editor-tool-content"><b>Playback speed</b><div className="editor-choice-row">{[.5,.75,1,1.5,2].map(value=><button type="button" className={playbackSpeed===value?'selected':''} onClick={()=>{setPlaybackSpeed(value);if(creatorVideoRef.current)creatorVideoRef.current.playbackRate=value}}>{value}×</button>)}</div><small>Speed change is applied when the edited video is exported.</small></div>}
         {editorTool==='crop'&&<div className="editor-tool-content"><b>Frame</b><div className="editor-choice-row"><button type="button" className={cropMode==='cover'?'selected':''} onClick={()=>setCropMode('cover')}>Fill</button><button type="button" className={cropMode==='contain'?'selected':''} onClick={()=>setCropMode('contain')}>Fit</button></div><small>Preview framing control.</small></div>}
         {editorTool==='sound'&&<div className="editor-tool-content"><b>Audio mixer</b><label className="editor-volume">Original audio <input type="range" min="0" max="1" step=".05" value={videoVolume} onChange={e=>{const value=Number(e.target.value);setVideoVolume(value);if(creatorVideoRef.current)creatorVideoRef.current.volume=value}}/></label><div className="editor-choice-row"><button type="button" onClick={()=>{setVideoVolume(0);if(creatorVideoRef.current)creatorVideoRef.current.volume=0}}>Mute clip</button><button type="button" onClick={()=>{setVideoVolume(1);if(creatorVideoRef.current)creatorVideoRef.current.volume=1}}>Restore audio</button><button type="button" onClick={()=>audioInputRef.current?.click()}>＋ Add music</button></div>{musicFile&&<><small>Track: {musicFile.name}</small><label className="editor-volume">Music volume <input type="range" min="0" max="1" step=".05" value={musicVolume} onChange={e=>setMusicVolume(Number(e.target.value))}/></label><audio controls src={musicPreviewUrl}/><button type="button" onClick={()=>{URL.revokeObjectURL(musicPreviewUrl);setMusicPreviewUrl('');setMusicFile(null)}}>Remove music track</button></>}<small>Music is added as a separate audio layer and included in export when supported by the browser.</small></div>}
-        {editorTool==='transform'&&<div className="editor-tool-content"><b>Transform & framing</b><div className="editor-choice-row"><button type="button" onClick={()=>setEditorRotation(v=>(v+270)%360)}>↶ Rotate left</button><button type="button" onClick={()=>setEditorRotation(v=>(v+90)%360)}>↷ Rotate right</button><button type="button" className={editorMirror?'selected':''} onClick={()=>setEditorMirror(v=>!v)}>⇋ Mirror</button></div><div className="editor-choice-row"><button type="button" className={cropMode==='cover'?'selected':''} onClick={()=>setCropMode('cover')}>Fill 9:16</button><button type="button" className={cropMode==='contain'?'selected':''} onClick={()=>setCropMode('contain')}>Fit</button></div><small>Changes update the live preview.</small></div>}
+        {editorTool==='transform'&&<div className="editor-tool-content"><b>Adjust & framing</b><p>Fine-tune the image. These color values are applied to the live preview and final export.</p><label className="editor-volume">Brightness <b>{Math.round(colorAdjustments.brightness*100)}%</b><input type="range" min="0.5" max="1.5" step="0.05" value={colorAdjustments.brightness} onChange={e=>setColorAdjustments(v=>({...v,brightness:Number(e.target.value)}))}/></label><label className="editor-volume">Contrast <b>{Math.round(colorAdjustments.contrast*100)}%</b><input type="range" min="0.5" max="1.5" step="0.05" value={colorAdjustments.contrast} onChange={e=>setColorAdjustments(v=>({...v,contrast:Number(e.target.value)}))}/></label><label className="editor-volume">Saturation <b>{Math.round(colorAdjustments.saturation*100)}%</b><input type="range" min="0" max="2" step="0.05" value={colorAdjustments.saturation} onChange={e=>setColorAdjustments(v=>({...v,saturation:Number(e.target.value)}))}/></label><label className="editor-volume">Warmth <b>{Math.round(colorAdjustments.warmth*100)}%</b><input type="range" min="0" max="0.6" step="0.02" value={colorAdjustments.warmth} onChange={e=>setColorAdjustments(v=>({...v,warmth:Number(e.target.value)}))}/></label><div className="editor-choice-row"><button type="button" onClick={()=>setColorAdjustments({brightness:1,contrast:1,saturation:1,warmth:0})}>Reset color</button><button type="button" onClick={()=>setEditorRotation(v=>(v+270)%360)}>↶ Rotate left</button><button type="button" onClick={()=>setEditorRotation(v=>(v+90)%360)}>↷ Rotate right</button><button type="button" className={editorMirror?'selected':''} onClick={()=>setEditorMirror(v=>!v)}>⇋ Mirror</button></div><div className="editor-choice-row"><button type="button" className={cropMode==='cover'?'selected':''} onClick={()=>setCropMode('cover')}>Fill 9:16</button><button type="button" className={cropMode==='contain'?'selected':''} onClick={()=>setCropMode('contain')}>Fit</button></div><small>Adjustments are included in the rendered video.</small></div>}
         <label className="creator-caption-label">Caption<textarea value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Write a caption… Add hashtags if you like." maxLength="500" rows="2"/></label>
         <div className="creator-caption-count">{caption.length}/500</div>
         <button className="btn btn-primary creator-share" disabled={uploading||!videoDuration||trimEnd<=trimStart}>{uploading?'Sharing your Reel…':'Next · Share Reel'}</button>
