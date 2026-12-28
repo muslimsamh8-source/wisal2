@@ -2023,3 +2023,56 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .post-actions{gap:2px}.action{padding:6px 5px;font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* WISAAL UX quality pass — hierarchy, touch targets and feedback */
+:root{
+  --wisaal-control-height:44px;
+  --wisaal-focus:rgba(96,165,250,.28);
+  --wisaal-card-hover:0 12px 34px rgba(23,37,84,.085);
+}
+button,a,[role="button"]{ -webkit-tap-highlight-color:transparent }
+button:not(.mobile-nav button),.btn,.nav-item,.icon-button,.action{
+  transition:background-color .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+.btn,.icon-button,.nav-item,.composer-attach,.person-row button,.suggestion button,.reels-tab{
+  min-height:var(--wisaal-control-height);
+}
+.icon-button{min-width:44px;min-height:44px;display:inline-grid;place-items:center}
+.action{min-height:42px}
+.btn:active,.icon-button:active,.nav-item:active,.composer-attach:active,.suggestion button:active,.person-row button:active{
+  transform:translateY(1px) scale(.98);
+}
+.btn:disabled,button:disabled{filter:saturate(.55)}
+.post-card,.stories-card,.composer-card,.page-panel,.profile-header-card,.profile-edit-card,.profile-settings-card,.recommendation-community{
+  transition:box-shadow .18s ease,border-color .18s ease;
+}
+@media(hover:hover){
+  .post-card:hover,.recommendation-community:hover{box-shadow:var(--wisaal-card-hover)}
+}
+.section-heading,.feed-title,.reels-heading{min-height:38px}
+.section-heading h2,.feed-title h2,.page-panel h2{line-height:1.3}
+.post-head,.story-viewer-head,.profile-header-card{min-width:0}
+.post-content,.post-head b,.suggestion b,.person-row b{overflow-wrap:anywhere}
+input,textarea,select{accent-color:var(--wisaal-blue)}
+input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{
+  scroll-margin-bottom:120px;
+}
+.mobile-nav{
+  min-height:calc(78px + env(safe-area-inset-bottom));
+  padding-bottom:calc(7px + env(safe-area-inset-bottom));
+}
+.mobile-nav button{min-width:0;min-height:56px}
+.mobile-nav button:focus-visible{outline-offset:-2px}
+.mobile-nav button.active small{font-weight:800}
+@media(max-width:700px){
+  .layout{padding-inline:12px}
+  .feed-column{gap:14px}
+  .stories-card,.composer-card,.post-card{padding:14px}
+  .post-actions{justify-content:space-between}
+  .action{min-width:42px;min-height:44px}
+  .btn{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){
+  .btn,.icon-button,.nav-item,.post-card,.recommendation-community{transition:none!important}
+}
