@@ -91,3 +91,12 @@ export function isOverlayVisible(layer, clipId, currentTime) {
     && currentTime >= layer.start
     && currentTime <= layer.end;
 }
+
+
+export function getAudioFadeGain(time, duration, fadeIn = 0, fadeOut = 0, baseGain = 1) {
+  if (![time, duration, fadeIn, fadeOut, baseGain].every(Number.isFinite) || duration <= 0) return 0;
+  const fadeInGain = fadeIn > 0 ? Math.max(0, Math.min(1, time / fadeIn)) : 1;
+  const remaining = duration - time;
+  const fadeOutGain = fadeOut > 0 ? Math.max(0, Math.min(1, remaining / fadeOut)) : 1;
+  return Math.max(0, baseGain) * Math.min(fadeInGain, fadeOutGain);
+}
