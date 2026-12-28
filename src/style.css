@@ -2076,3 +2076,28 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{
 @media(prefers-reduced-motion:reduce){
   .btn,.icon-button,.nav-item,.post-card,.recommendation-community{transition:none!important}
 }
+
+
+/* Home feed refresh — welcome hierarchy and focused actions */
+.home-welcome{
+  position:relative;display:flex;align-items:center;justify-content:space-between;gap:22px;
+  padding:clamp(20px,3vw,30px);border:1px solid #DBEAFE;border-radius:22px;
+  background:linear-gradient(118deg,#FFFFFF 0%,#F1F7FF 58%,#E8F1FF 100%);
+  box-shadow:0 10px 30px rgba(29,78,216,.055);overflow:hidden;
+}
+.home-welcome:after{content:"";position:absolute;width:210px;height:210px;border-radius:50%;right:12%;top:-145px;background:rgba(96,165,250,.12);pointer-events:none}
+.home-welcome-copy{position:relative;z-index:1;min-width:0}
+.home-eyebrow{display:inline-block;margin-bottom:9px;color:#1D4ED8;font-size:10px;font-weight:850;letter-spacing:.13em}
+.home-welcome h1{margin:0;color:#172554;font-size:clamp(22px,3vw,30px);line-height:1.15;font-weight:850;letter-spacing:-.045em}
+.home-welcome h1 span{color:#1D4ED8}
+.home-welcome p{max-width:470px;margin:9px 0 0;color:#64748B;font-size:13px;line-height:1.65}
+.home-welcome-actions{position:relative;z-index:1;display:flex;align-items:center;gap:9px;flex-wrap:wrap;flex-shrink:0}
+.home-welcome-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.home-welcome-actions .btn svg{width:16px;height:16px}
+@media(max-width:700px){
+ .home-welcome{display:block;padding:20px 17px;border-radius:18px}
+ .home-welcome p{font-size:12px;max-width:34ch}
+ .home-welcome-actions{display:grid;grid-template-columns:1fr 1fr;margin-top:17px}
+ .home-welcome-actions .btn{padding:9px 8px;font-size:11px}
+}
+@media(max-width:380px){.home-welcome-actions{grid-template-columns:1fr}}
