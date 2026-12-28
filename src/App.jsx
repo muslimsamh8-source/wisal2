@@ -36,6 +36,8 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const [trimEnd,setTrimEnd] = useState(0);
   const [showUpload,setShowUpload] = useState(false);
   const [editorTool,setEditorTool] = useState('trim');
+  const [captionBusy,setCaptionBusy] = useState(false);
+  const [captionStatus,setCaptionStatus] = useState('');
   const [overlayText,setOverlayText] = useState('');
   const [textLayers,setTextLayers] = useState([]);
   const [activeTextLayerId,setActiveTextLayerId] = useState(null);
@@ -205,6 +207,39 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     setTextLayers(items=>[...items,layer]);setActiveTextLayerId(id);setEditorTool('text');
   }
   function updateTextLayer(id,patch) { rememberEditorChange();setTextLayers(items=>items.map(layer=>layer.id===id?{...layer,...patch}:layer)); }
+
+  async function generateAutoCaptions() {
+    if(!session?.user){onRequireAuth();return;}
+    if(!videoFile){onMessage('Choose a video clip first.');return;}
+    if(videoFile.size>25*1024*1024){setCaptionStatus('This clip is larger than 25 MB. Choose a shorter clip for automatic captions.');return;}
+    setCaptionBusy(true);setCaptionStatus('Uploading clip audio for transcription…');
+    try {
+      const form=new FormData();
+      form.append('file',videoFile,videoFile.name||'clip.mp4');
+      const {data,error}=await supabase.functions.invoke('wisal-transcribe',{body:form});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      const segments=Array.isArray(data?.segments)?data.segments:[];
+      const clipId=activeTimelineClipId||'single';
+      const generated=segments.map((segment,index)=>{
+        const start=Math.max(0,Number(segment.start)||0);
+        const end=Math.min(videoDuration||Number(segment.end)||0,Number(segment.end)||start+2);
+        const text=String(segment.text||'').trim();
+        return {id:Date.now()+index,clipId,text,start,end,position:'bottom',color:'#ffffff'};
+      }).filter(layer=>layer.text&&layer.end>layer.start);
+      const fallback=String(data?.text||'').trim();
+      const layers=generated.length?generated:(fallback?[{id:Date.now(),clipId,text:fallback,start:0,end:videoDuration||3,position:'bottom',color:'#ffffff'}]:[]);
+      if(!layers.length)throw new Error('No speech was detected in this clip.');
+      rememberEditorChange();
+      setTextLayers(items=>[...items,...layers]);
+      setActiveTextLayerId(layers[0].id);
+      setEditorTool('text');
+      setCaptionStatus('Added '+layers.length+' timed caption '+(layers.length===1?'layer.':'layers.')+' Review the text before exporting.');
+    } catch(error) {
+      const message=error?.message||'Automatic captions could not be generated.';
+      setCaptionStatus(message.includes('Failed to send')?'Could not reach the transcription service. Check your connection and try again.':message);
+    } finally {setCaptionBusy(false);}
+  }
 
   function chooseMusic(file) {
     if(!file)return;
@@ -490,10 +525,12 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
               <button type="button" className={editorTool==='speed'?'active':''} onClick={()=>setEditorTool('speed')}><span>↗</span><small>Speed</small></button>
               <button type="button" className={editorTool==='crop'?'active':''} onClick={()=>setEditorTool('crop')}><span>▣</span><small>Crop</small></button>
               <button type="button" className={editorTool==='sound'?'active':''} onClick={()=>setEditorTool('sound')}><span>♫</span><small>Sound</small></button>
+              <button type="button" className={editorTool==='captions'?'active':''} onClick={()=>setEditorTool('captions')}><span>CC</span><small>Auto captions</small></button>
               <button type="button" className={editorTool==='transform'?'active':''} onClick={()=>setEditorTool('transform')}><span>⤾</span><small>Transform</small></button>
             </div>
           </div>}
       {videoFile&&<div className="tiktok-tool-panel">
+        {editorTool==='captions'&&<div className="editor-tool-content auto-caption-panel"><b>AI Auto Captions</b><p>Whisper converts speech in the selected clip into editable, timed text layers.</p><button type="button" disabled={captionBusy} onClick={generateAutoCaptions}>{captionBusy?'Transcribing…':'✦ Generate captions'}</button>{captionStatus&&<small role="status">{captionStatus}</small>}<small>Supports clips up to 25 MB. Captions are added to the current clip only.</small></div>}
         {editorTool==='trim'&&<div className="editor-tool-content"><b>Clip editing</b><p>Split the selected clip at the playhead, then select and remove unwanted segments. Kept segments export in timeline order.</p><div className="editor-choice-row"><button type="button" onClick={splitActiveSegment}>✂ Split at playhead</button><button type="button" onClick={removeActiveSegment} disabled={clipSegments.length<=1}>Delete selected clip</button><button type="button" onClick={()=>{rememberEditorChange();setClipSegments([{id:1,start:0,end:videoDuration}]);setActiveSegmentId(1);setTrimStart(0);setTrimEnd(videoDuration)}}>Reset cuts</button></div><small>{clipSegments.length||1} segment(s) · selected {Math.max(0,(clipSegments.find(item=>item.id===activeSegmentId)?.end||trimEnd)-(clipSegments.find(item=>item.id===activeSegmentId)?.start||trimStart)).toFixed(1)}s</small></div>}
         {editorTool==='text'&&<div className="editor-tool-content"><b>Text layers</b><div className="editor-choice-row"><button type="button" onClick={addTextLayer}>＋ Add text layer</button><button type="button" disabled={!textLayers.length} onClick={()=>{rememberEditorChange();setTextLayers(items=>items.filter(layer=>layer.id!==activeTextLayerId));setActiveTextLayerId(textLayers.find(layer=>layer.id!==activeTextLayerId)?.id??null)}}>Delete selected</button></div>{textLayers.length===0?<small>Add a layer to place text on your video.</small>:<><div className="editor-choice-row">{textLayers.map((layer,index)=><button type="button" key={layer.id} className={activeTextLayerId===layer.id?'selected':''} onClick={()=>setActiveTextLayerId(layer.id)}>Layer {index+1}</button>)}</div>{(()=>{const layer=textLayers.find(item=>item.id===activeTextLayerId)||textLayers[0];return <><textarea value={layer.text} onChange={e=>updateTextLayer(layer.id,{text:e.target.value})} maxLength="90" placeholder="Type text for this layer…"/><label className="editor-volume">Start <b>{layer.start.toFixed(1)}s</b><input type="range" min="0" max={Math.max(.1,videoDuration)} step=".1" value={Math.min(layer.start,videoDuration)} onChange={e=>updateTextLayer(layer.id,{start:Math.min(Number(e.target.value),Math.max(0,layer.end-.2))})}/></label><label className="editor-volume">End <b>{layer.end.toFixed(1)}s</b><input type="range" min=".1" max={Math.max(.1,videoDuration)} step=".1" value={Math.min(layer.end,Math.max(.1,videoDuration))} onChange={e=>updateTextLayer(layer.id,{end:Math.max(Number(e.target.value),layer.start+.2)})}/></label><div className="editor-choice-row">{[['center','Center'],['top','Top'],['bottom','Bottom']].map(([value,label])=><button type="button" key={value} className={layer.position===value?'selected':''} onClick={()=>updateTextLayer(layer.id,{position:value})}>{label}</button>)}{[['#ffffff','White'],['#ffe66d','Yellow'],['#ff6b8a','Pink']].map(([value,label])=><button type="button" key={value} className={layer.color===value?'selected':''} onClick={()=>updateTextLayer(layer.id,{color:value})}>{label}</button>)}</div><small>Each layer appears only between its start and end times. Multiple layers can overlap.</small></>})()}</>}</div>}
         {editorTool==='filters'&&<div className="editor-tool-content"><b>Filters</b><div className="editor-choice-row">{Object.keys(editorFilters).map(name=><button type="button" className={selectedFilter===name?'selected':''} onClick={()=>setSelectedFilter(name)}>{name[0].toUpperCase()+name.slice(1)}</button>)}</div></div>}
