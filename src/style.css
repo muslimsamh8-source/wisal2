@@ -1354,3 +1354,16 @@ input:focus,textarea:focus{outline-color:#9fc9bd}
   .editor-history-actions{gap:4px}
   .editor-history-actions>button:not(.tiktok-next){width:31px;height:32px}
 }
+
+
+/* Multi-source media bin in the video editor */
+.multi-clip-strip{width:min(100%,520px);max-height:190px;overflow:auto;padding:9px;border:1px solid #ffffff20;border-radius:10px;background:#191b20;color:#fff}
+.multi-clip-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:10px}
+.multi-clip-heading button,.multi-clip-row>button{border:1px solid #ffffff22;border-radius:6px;background:#ffffff0d;color:#fff;padding:5px 8px;font-size:10px}
+.multi-clip-row{display:flex;align-items:center;gap:5px;padding:4px;border-radius:7px}
+.multi-clip-row.active{background:#ffffff12;outline:1px solid #65c7b8}
+.multi-clip-row>button:disabled{opacity:.3}
+.multi-clip-row .multi-clip-select{display:flex;flex:1;min-width:0;justify-content:space-between;gap:8px;text-align:left}
+.multi-clip-select b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px}
+.multi-clip-select small{flex:none;color:#aeb7c0;font-size:9px}
+@media(max-width:700px){.multi-clip-strip{width:100%;max-width:340px;max-height:145px}.multi-clip-row{gap:3px}.multi-clip-row>button{padding:4px 6px}}
