@@ -1602,3 +1602,152 @@ input:focus,textarea:focus{outline-color:#9fc9bd}
 /* Sticker keyframe animation controls */
 .editor-sticker-overlay{will-change:transform,opacity}
 .editor-sticker-motion-hint{color:#aeb7c1;font-size:10px;line-height:1.5}
+
+
+/* WISAAL Studio — redesigned editing workspace */
+.tiktok-editor{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(310px,380px);
+  grid-template-rows:64px minmax(0,1fr);
+  grid-template-areas:"top top" "workspace tools";
+  overflow:hidden!important;
+  background:#0b0e12!important;
+  color:#f4f7fa!important;
+  font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+}
+.tiktok-editor-top{
+  grid-area:top;height:64px;padding:0 24px;
+  background:#11161d;border-bottom:1px solid #26313c;
+}
+.tiktok-editor-top>b{font-size:16px;letter-spacing:.01em}
+.tiktok-editor-top>button:first-child{
+  width:38px;height:38px;border:1px solid #303b46;border-radius:11px;
+  background:#1a222b;color:#e9f0f5
+}
+.tiktok-editor-top .tiktok-next{
+  min-width:78px;padding:10px 18px;border-radius:10px;
+  background:#16a995;color:#061a18;font-size:12px;font-weight:800
+}
+.tiktok-workspace{
+  grid-area:workspace;min-width:0;min-height:0;overflow:auto;
+  display:grid;grid-template-columns:minmax(0,1fr) 76px;
+  align-content:start;align-items:start;justify-content:stretch;
+  gap:16px;padding:22px 18px 24px;background:#0b0e12;
+}
+.tiktok-preview-column{width:100%;min-width:0;gap:14px}
+.multi-clip-strip{
+  width:min(100%,720px);max-height:150px;padding:12px;
+  border:1px solid #28333e;border-radius:12px;background:#121920
+}
+.multi-clip-heading{font-size:11px;color:#e5edf3}
+.multi-clip-heading button,.multi-clip-row>button{
+  border:1px solid #34414d;border-radius:8px;background:#1c2731;color:#e8f0f5
+}
+.multi-clip-row.active{background:#173a3a;outline:1px solid #168f83}
+.editor-preview-stage{
+  width:min(100%,430px);height:min(65dvh,680px);min-height:300px;
+  border:1px solid #29343f;border-radius:16px;background:#05080b;
+  box-shadow:0 22px 60px #0008
+}
+.editor-preview-stage video{border-radius:15px}
+.tiktok-tool-rail{
+  position:sticky;top:8px;align-self:start;display:grid;
+  grid-template-columns:1fr;gap:7px;width:76px;padding:8px;
+  border:1px solid #29343f;border-radius:15px;background:#121920
+}
+.tiktok-tool-rail button{
+  width:100%;min-height:62px;border:1px solid transparent;border-radius:10px;
+  background:transparent;color:#9eabb7;gap:6px
+}
+.tiktok-tool-rail button>span{font-size:21px}
+.tiktok-tool-rail button small{font-size:9px;font-weight:650}
+.tiktok-tool-rail button.active{
+  border-color:#1a746d;background:#123b39;color:#65e0d0
+}
+.tiktok-tool-panel{
+  grid-area:tools;align-self:stretch;min-width:0;width:100%;max-height:calc(100dvh - 64px);
+  overflow-y:auto;padding:22px 20px 28px;
+  border:0;border-left:1px solid #29343f;background:#111820
+}
+.editor-tool-content{gap:13px;margin:0}
+.editor-tool-content>b{font-size:15px;color:#f1f6fa}
+.editor-tool-content>p,.editor-tool-content>small{font-size:11px;line-height:1.65;color:#9eabb7}
+.editor-tool-content>button{
+  min-height:40px;padding:10px 14px;border:1px solid #31504f;
+  border-radius:10px;background:#173c39;color:#dffff9;font-size:11px;font-weight:700
+}
+.editor-tool-content textarea,.tiktok-tool-panel .creator-caption-label textarea{
+  border:1px solid #34414d;border-radius:11px;background:#0c1218;color:#f2f6f9
+}
+.editor-choice-row{gap:8px}
+.editor-choice-row button{
+  min-height:38px;padding:9px 12px;border:1px solid #34414d;
+  border-radius:10px;background:#1a242e;color:#cbd5de;font-size:11px
+}
+.editor-choice-row button.selected{border-color:#1c9c8e;background:#123b37;color:#70e5d6}
+.editor-volume{font-size:11px;color:#d3dce4}
+.editor-volume input,.editor-trim-control input,.capcut-playhead input{accent-color:#20b6a4}
+.editor-keyframe-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.editor-keyframe-head b{font-size:12px;color:#e8f0f5}
+.editor-keyframe-head button{border:1px solid #1b746d;background:#123b37;color:#a4f2e7;border-radius:9px;padding:8px 10px}
+.editor-keyframe-controls{gap:12px}
+.editor-keyframe-controls label{color:#bac6d0}
+.editor-keyframe-controls label b{color:#6fe1d2}
+.editor-timeline{
+  width:min(100%,720px);padding:14px;border:1px solid #2b3742;
+  border-radius:14px;background:#121a22
+}
+.editor-timeline-head{font-size:12px;color:#eef4f8}
+.editor-timeline-head span,.editor-transport span{color:#91a0ad}
+.editor-transport button{
+  border:1px solid #34414d;border-radius:9px;background:#1c2731;color:#f0f5f8
+}
+.capcut-track-label{color:#82929f}
+.capcut-video-clip{background:#174d4b;border-color:#26736c}
+.capcut-text-clip{background:#3b3157;border-color:#594779}
+.capcut-audio-clip{background:#1d4938;border-color:#2d7654}
+.tiktok-editor .creator-caption-label{color:#dce5ec}
+.tiktok-editor .creator-share{min-height:48px;border-radius:11px;background:#17a995;color:#061a18;font-weight:800}
+.tiktok-picker{
+  grid-column:1/-1;grid-row:2;max-width:620px;min-height:340px;
+  border:1px dashed #3a4b58;border-radius:18px;background:#121a22
+}
+.tiktok-picker>span{width:58px;height:58px;border:1px solid #31504f;border-radius:16px;background:#153c39;color:#75e7d8}
+.tiktok-picker>b{font-size:16px}
+.tiktok-picker>small{font-size:12px;color:#9eabb7}
+@media(max-width:900px) and (min-width:701px){
+  .tiktok-editor{grid-template-columns:minmax(0,1fr) 320px}
+  .tiktok-workspace{grid-template-columns:minmax(0,1fr) 68px;padding:16px 12px}
+  .tiktok-tool-rail{width:68px}
+  .tiktok-tool-panel{padding:18px 14px}
+  .editor-preview-stage{height:min(58dvh,560px)}
+}
+@media(max-width:700px){
+  .tiktok-editor{
+    display:flex!important;flex-direction:column;overflow-y:auto!important;
+    grid-template-columns:1fr;grid-template-rows:none;
+  }
+  .tiktok-editor-top{height:56px;min-height:56px;padding:0 12px}
+  .tiktok-workspace{
+    display:flex;flex-direction:column;align-items:center;gap:12px;
+    overflow:visible;padding:12px 10px 8px
+  }
+  .tiktok-preview-column{align-items:center;gap:10px}
+  .multi-clip-strip{width:100%;max-width:440px}
+  .editor-preview-stage{
+    width:min(76vw,360px);height:min(48dvh,480px);min-height:250px;border-radius:14px
+  }
+  .tiktok-tool-rail{
+    position:static;display:flex;flex-direction:row;flex-wrap:nowrap;
+    justify-content:flex-start;overflow-x:auto;width:100%;max-width:440px;
+    padding:7px;gap:6px;border-radius:13px;scrollbar-width:none
+  }
+  .tiktok-tool-rail button{flex:0 0 62px;width:62px;min-height:58px}
+  .tiktok-tool-panel{
+    width:100%;max-height:none;overflow:visible;align-self:stretch;
+    padding:16px 14px calc(24px + env(safe-area-inset-bottom));
+    border-left:0;border-top:1px solid #29343f
+  }
+  .editor-timeline{width:100%;padding:11px}
+  .tiktok-picker{width:calc(100% - 20px);min-height:280px;margin:18px 10px}
+}
