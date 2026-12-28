@@ -51,6 +51,10 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const [playhead,setPlayhead] = useState(0);
   const [clipSegments,setClipSegments] = useState([]);
   const [activeSegmentId,setActiveSegmentId] = useState(null);
+  const editorUndoRef = useRef([]);
+  const editorRedoRef = useRef([]);
+  const [editorHistoryVersion,setEditorHistoryVersion] = useState(0);
+
   const creatorVideoRef = useRef(null);
   const videoInputRef = useRef(null);
   const audioInputRef = useRef(null);
@@ -114,6 +118,43 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   useEffect(()=>{if(!videoFile){setVideoPreviewUrl('');return;}const url=URL.createObjectURL(videoFile);setVideoPreviewUrl(url);return()=>URL.revokeObjectURL(url)},[videoFile]);
 
 
+  function captureEditorSnapshot() {
+    return {
+      textLayers:textLayers.map(layer=>({...layer})),
+      activeTextLayerId,
+      clipSegments:clipSegments.map(segment=>({...segment})),
+      activeSegmentId,
+      trimStart,
+      trimEnd
+    };
+  }
+  function rememberEditorChange() {
+    editorUndoRef.current=[...editorUndoRef.current.slice(-39),captureEditorSnapshot()];
+    editorRedoRef.current=[];
+    setEditorHistoryVersion(value=>value+1);
+  }
+  function restoreEditorSnapshot(snapshot) {
+    setTextLayers(snapshot.textLayers.map(layer=>({...layer})));
+    setActiveTextLayerId(snapshot.activeTextLayerId);
+    setClipSegments(snapshot.clipSegments.map(segment=>({...segment})));
+    setActiveSegmentId(snapshot.activeSegmentId);
+    setTrimStart(snapshot.trimStart);
+    setTrimEnd(snapshot.trimEnd);
+    setEditorHistoryVersion(value=>value+1);
+  }
+  function undoEditorChange() {
+    if(!editorUndoRef.current.length)return;
+    editorRedoRef.current=[...editorRedoRef.current,captureEditorSnapshot()];
+    const previous=editorUndoRef.current.pop();
+    restoreEditorSnapshot(previous);
+  }
+  function redoEditorChange() {
+    if(!editorRedoRef.current.length)return;
+    editorUndoRef.current=[...editorUndoRef.current,captureEditorSnapshot()];
+    const next=editorRedoRef.current.pop();
+    restoreEditorSnapshot(next);
+  }
+
   function resetEditor() {
     setEditorTool('trim');setOverlayText('');setTextLayers([]);setActiveTextLayerId(null);setSelectedFilter('none');setPlaybackSpeed(1);setCropMode('cover');setVideoVolume(1);setEditorRotation(0);setEditorMirror(false);setTextPosition('center');setTextColor('#ffffff');setTrimStart(0);setTrimEnd(videoDuration);
     if(creatorVideoRef.current){creatorVideoRef.current.playbackRate=1;creatorVideoRef.current.volume=1;creatorVideoRef.current.pause();}
@@ -121,12 +162,13 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   }
 
   function addTextLayer() {
+    rememberEditorChange();
     const id=Date.now();
     const start=Math.max(0,Math.min(playhead,Math.max(0,videoDuration-.5)));
     const layer={id,text:'New text',start,end:Math.max(start+.5,videoDuration||start+3),position:'center',color:'#ffffff'};
     setTextLayers(items=>[...items,layer]);setActiveTextLayerId(id);setEditorTool('text');
   }
-  function updateTextLayer(id,patch) { setTextLayers(items=>items.map(layer=>layer.id===id?{...layer,...patch}:layer)); }
+  function updateTextLayer(id,patch) { rememberEditorChange();setTextLayers(items=>items.map(layer=>layer.id===id?{...layer,...patch}:layer)); }
 
   function chooseMusic(file) {
     if(!file)return;
@@ -244,6 +286,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     const point=video?.currentTime??playhead;
     const segment=clipSegments.find(item=>item.id===activeSegmentId);
     if(!segment||point<=segment.start+0.15||point>=segment.end-0.15){onMessage('Move the playhead inside the selected clip before splitting.');return;}
+    rememberEditorChange();
     const left={...segment,end:point};
     const right={id:Date.now(),start:point,end:segment.end};
     setClipSegments(items=>items.flatMap(item=>item.id===segment.id?[left,right]:[item]));
@@ -253,6 +296,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
 
   function removeActiveSegment() {
     if(clipSegments.length<=1){onMessage('Keep at least one video segment.');return;}
+    rememberEditorChange();
     const remaining=clipSegments.filter(item=>item.id!==activeSegmentId);
     setClipSegments(remaining);
     setActiveSegmentId(remaining[0]?.id??null);
@@ -323,7 +367,11 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
       <header className="tiktok-editor-top">
         <button type="button" aria-label="Close editor" onClick={()=>setShowUpload(false)}>×</button>
         <b>Edit video</b>
-        <button type="button" className="tiktok-next" disabled={!videoFile||!videoDuration} onClick={resetEditor}>Reset</button>
+        <div className="editor-history-actions">
+          <button type="button" aria-label="Undo" title="Undo" disabled={!editorUndoRef.current.length} onClick={undoEditorChange}>↶</button>
+          <button type="button" aria-label="Redo" title="Redo" disabled={!editorRedoRef.current.length} onClick={redoEditorChange}>↷</button>
+          <button type="button" className="tiktok-next" disabled={!videoFile||!videoDuration} onClick={()=>{editorUndoRef.current=[];editorRedoRef.current=[];setEditorHistoryVersion(v=>v+1);resetEditor()}}>Reset</button>
+        </div>
       </header>
       {!videoFile
         ? <button type="button" className="creator-picker tiktok-picker" onClick={()=>videoInputRef.current?.click()}><span>＋</span><b>Add video</b><small>Choose a clip from your gallery</small></button>
@@ -348,7 +396,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
                 <label className="capcut-playhead">Playhead <input type="range" min={trimStart} max={Math.max(trimStart+.1,trimEnd)} step=".1" value={Math.min(playhead,Math.max(trimStart,trimEnd))} onChange={e=>{const value=Number(e.target.value);setPlayhead(value);if(creatorVideoRef.current)creatorVideoRef.current.currentTime=value}}/></label>
                 <div className="editor-trim-control">
                   <label>IN <b>{trimStart.toFixed(1)}s</b><input type="range" min="0" max={Math.max(videoDuration,.1)} step=".1" value={Math.min(trimStart,Math.max(videoDuration,0))} onChange={e=>setTrimStart(Math.min(Number(e.target.value),Math.max(0,trimEnd-.2)))}/></label>
-                  <label>OUT <b>{trimEnd.toFixed(1)}s</b><input type="range" min=".1" max={Math.max(videoDuration,.1)} step=".1" value={Math.min(trimEnd,Math.max(videoDuration,.1))} onChange={e=>setTrimEnd(Math.max(Number(e.target.value),trimStart+.2))}/></label>
+                  <label>OUT <b>{trimEnd.toFixed(1)}s</b><input type="range" min=".1" max={Math.max(videoDuration,.1)} step=".1" value={Math.min(trimEnd,Math.max(videoDuration,.1))} onChange={e=>{rememberEditorChange();setTrimEnd(Math.max(Number(e.target.value),trimStart+.2))}}/></label>
                 </div>
               </div>
             </div>
@@ -363,8 +411,8 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
             </div>
           </div>}
       {videoFile&&<div className="tiktok-tool-panel">
-        {editorTool==='trim'&&<div className="editor-tool-content"><b>Clip editing</b><p>Split the selected clip at the playhead, then select and remove unwanted segments. Kept segments export in timeline order.</p><div className="editor-choice-row"><button type="button" onClick={splitActiveSegment}>✂ Split at playhead</button><button type="button" onClick={removeActiveSegment} disabled={clipSegments.length<=1}>Delete selected clip</button><button type="button" onClick={()=>{setClipSegments([{id:1,start:0,end:videoDuration}]);setActiveSegmentId(1);setTrimStart(0);setTrimEnd(videoDuration)}}>Reset cuts</button></div><small>{clipSegments.length||1} segment(s) · selected {Math.max(0,(clipSegments.find(item=>item.id===activeSegmentId)?.end||trimEnd)-(clipSegments.find(item=>item.id===activeSegmentId)?.start||trimStart)).toFixed(1)}s</small></div>}
-        {editorTool==='text'&&<div className="editor-tool-content"><b>Text layers</b><div className="editor-choice-row"><button type="button" onClick={addTextLayer}>＋ Add text layer</button><button type="button" disabled={!textLayers.length} onClick={()=>{setTextLayers(items=>items.filter(layer=>layer.id!==activeTextLayerId));setActiveTextLayerId(textLayers.find(layer=>layer.id!==activeTextLayerId)?.id??null)}}>Delete selected</button></div>{textLayers.length===0?<small>Add a layer to place text on your video.</small>:<><div className="editor-choice-row">{textLayers.map((layer,index)=><button type="button" key={layer.id} className={activeTextLayerId===layer.id?'selected':''} onClick={()=>setActiveTextLayerId(layer.id)}>Layer {index+1}</button>)}</div>{(()=>{const layer=textLayers.find(item=>item.id===activeTextLayerId)||textLayers[0];return <><textarea value={layer.text} onChange={e=>updateTextLayer(layer.id,{text:e.target.value})} maxLength="90" placeholder="Type text for this layer…"/><label className="editor-volume">Start <b>{layer.start.toFixed(1)}s</b><input type="range" min="0" max={Math.max(.1,videoDuration)} step=".1" value={Math.min(layer.start,videoDuration)} onChange={e=>updateTextLayer(layer.id,{start:Math.min(Number(e.target.value),Math.max(0,layer.end-.2))})}/></label><label className="editor-volume">End <b>{layer.end.toFixed(1)}s</b><input type="range" min=".1" max={Math.max(.1,videoDuration)} step=".1" value={Math.min(layer.end,Math.max(.1,videoDuration))} onChange={e=>updateTextLayer(layer.id,{end:Math.max(Number(e.target.value),layer.start+.2)})}/></label><div className="editor-choice-row">{[['center','Center'],['top','Top'],['bottom','Bottom']].map(([value,label])=><button type="button" key={value} className={layer.position===value?'selected':''} onClick={()=>updateTextLayer(layer.id,{position:value})}>{label}</button>)}{[['#ffffff','White'],['#ffe66d','Yellow'],['#ff6b8a','Pink']].map(([value,label])=><button type="button" key={value} className={layer.color===value?'selected':''} onClick={()=>updateTextLayer(layer.id,{color:value})}>{label}</button>)}</div><small>Each layer appears only between its start and end times. Multiple layers can overlap.</small></>})()}</>}</div>}
+        {editorTool==='trim'&&<div className="editor-tool-content"><b>Clip editing</b><p>Split the selected clip at the playhead, then select and remove unwanted segments. Kept segments export in timeline order.</p><div className="editor-choice-row"><button type="button" onClick={splitActiveSegment}>✂ Split at playhead</button><button type="button" onClick={removeActiveSegment} disabled={clipSegments.length<=1}>Delete selected clip</button><button type="button" onClick={()=>{rememberEditorChange();setClipSegments([{id:1,start:0,end:videoDuration}]);setActiveSegmentId(1);setTrimStart(0);setTrimEnd(videoDuration)}}>Reset cuts</button></div><small>{clipSegments.length||1} segment(s) · selected {Math.max(0,(clipSegments.find(item=>item.id===activeSegmentId)?.end||trimEnd)-(clipSegments.find(item=>item.id===activeSegmentId)?.start||trimStart)).toFixed(1)}s</small></div>}
+        {editorTool==='text'&&<div className="editor-tool-content"><b>Text layers</b><div className="editor-choice-row"><button type="button" onClick={addTextLayer}>＋ Add text layer</button><button type="button" disabled={!textLayers.length} onClick={()=>{rememberEditorChange();setTextLayers(items=>items.filter(layer=>layer.id!==activeTextLayerId));setActiveTextLayerId(textLayers.find(layer=>layer.id!==activeTextLayerId)?.id??null)}}>Delete selected</button></div>{textLayers.length===0?<small>Add a layer to place text on your video.</small>:<><div className="editor-choice-row">{textLayers.map((layer,index)=><button type="button" key={layer.id} className={activeTextLayerId===layer.id?'selected':''} onClick={()=>setActiveTextLayerId(layer.id)}>Layer {index+1}</button>)}</div>{(()=>{const layer=textLayers.find(item=>item.id===activeTextLayerId)||textLayers[0];return <><textarea value={layer.text} onChange={e=>updateTextLayer(layer.id,{text:e.target.value})} maxLength="90" placeholder="Type text for this layer…"/><label className="editor-volume">Start <b>{layer.start.toFixed(1)}s</b><input type="range" min="0" max={Math.max(.1,videoDuration)} step=".1" value={Math.min(layer.start,videoDuration)} onChange={e=>updateTextLayer(layer.id,{start:Math.min(Number(e.target.value),Math.max(0,layer.end-.2))})}/></label><label className="editor-volume">End <b>{layer.end.toFixed(1)}s</b><input type="range" min=".1" max={Math.max(.1,videoDuration)} step=".1" value={Math.min(layer.end,Math.max(.1,videoDuration))} onChange={e=>updateTextLayer(layer.id,{end:Math.max(Number(e.target.value),layer.start+.2)})}/></label><div className="editor-choice-row">{[['center','Center'],['top','Top'],['bottom','Bottom']].map(([value,label])=><button type="button" key={value} className={layer.position===value?'selected':''} onClick={()=>updateTextLayer(layer.id,{position:value})}>{label}</button>)}{[['#ffffff','White'],['#ffe66d','Yellow'],['#ff6b8a','Pink']].map(([value,label])=><button type="button" key={value} className={layer.color===value?'selected':''} onClick={()=>updateTextLayer(layer.id,{color:value})}>{label}</button>)}</div><small>Each layer appears only between its start and end times. Multiple layers can overlap.</small></>})()}</>}</div>}
         {editorTool==='filters'&&<div className="editor-tool-content"><b>Filters</b><div className="editor-choice-row">{Object.keys(editorFilters).map(name=><button type="button" className={selectedFilter===name?'selected':''} onClick={()=>setSelectedFilter(name)}>{name[0].toUpperCase()+name.slice(1)}</button>)}</div></div>}
         {editorTool==='speed'&&<div className="editor-tool-content"><b>Playback speed</b><div className="editor-choice-row">{[.5,.75,1,1.5,2].map(value=><button type="button" className={playbackSpeed===value?'selected':''} onClick={()=>{setPlaybackSpeed(value);if(creatorVideoRef.current)creatorVideoRef.current.playbackRate=value}}>{value}×</button>)}</div><small>Speed change is applied when the edited video is exported.</small></div>}
         {editorTool==='crop'&&<div className="editor-tool-content"><b>Frame</b><div className="editor-choice-row"><button type="button" className={cropMode==='cover'?'selected':''} onClick={()=>setCropMode('cover')}>Fill</button><button type="button" className={cropMode==='contain'?'selected':''} onClick={()=>setCropMode('contain')}>Fit</button></div><small>Preview framing control.</small></div>}
