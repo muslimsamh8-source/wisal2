@@ -1565,6 +1565,7 @@ input:focus,textarea:focus{outline-color:#9fc9bd}
 
 
 /* One-tap adjustment buttons inside the video editor */
+.reels-page .tiktok-editor .editor-look-presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:2px 0 10px}.reels-page .tiktok-editor .editor-look-presets button{min-height:36px;padding:6px 7px;border:1px solid #3b4650;border-radius:8px;background:#252d34;color:#d9e2e5;font-size:11px;font-weight:700;cursor:pointer}.reels-page .tiktok-editor .editor-look-presets button.selected{background:#203a36;border-color:#68c9b4;color:#b7f2e5}.reels-page .tiktok-editor .editor-look-presets button:focus-visible{outline:2px solid #68c9b4;outline-offset:2px}
 .reels-page .tiktok-editor .editor-quick-adjust{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:2px 0 8px}
 .reels-page .tiktok-editor .editor-quick-adjust button{min-height:38px;padding:7px 8px;border:1px solid #3b4650;border-radius:8px;background:#252d34;color:#edf3f5;font-size:11px;font-weight:700;cursor:pointer}
 .reels-page .tiktok-editor .editor-quick-adjust button:active{background:#203a36;border-color:#68c9b4;color:#b7f2e5}
