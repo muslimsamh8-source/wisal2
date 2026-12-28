@@ -951,36 +951,7 @@ export default function App() {
   const [videoDuration,setVideoDuration] = useState(0);
   const mediaPreviewUrl=useMemo(()=>postMediaFile?URL.createObjectURL(postMediaFile):null,[postMediaFile]);
   useEffect(()=>()=>{if(mediaPreviewUrl)URL.revokeObjectURL(mediaPreviewUrl)},[mediaPreviewUrl]);
-  // Keep keyboard focus inside the active media/story dialog and restore it on close.
-  useEffect(()=>{
-    const dialog=mediaEditorOpen
-      ? document.querySelector('.media-editor[role="dialog"]')
-      : storyFile ? document.querySelector('.story-creator[role="dialog"]') : null;
-    if(!dialog)return;
-    const previousFocus=document.activeElement;
-    const focusable=()=>Array.from(dialog.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(el=>el.getAttribute('aria-hidden')!=='true'&&el.offsetParent!==null);
-    const items=focusable();
-    if(items[0])items[0].focus();else{dialog.setAttribute('tabindex','-1');dialog.focus();}
-    const handleKeyDown=(event)=>{
-      if(event.key==='Escape'){
-        event.preventDefault();
-        if(mediaEditorOpen)setMediaEditorOpen(false);
-        else{setStoryFile(null);setStoryCaption('');}
-        return;
-      }
-      if(event.key!=='Tab')return;
-      const current=focusable();
-      if(!current.length){event.preventDefault();dialog.focus();return;}
-      const first=current[0],last=current[current.length-1];
-      if(event.shiftKey&&(document.activeElement===first||!dialog.contains(document.activeElement))){event.preventDefault();last.focus();}
-      else if(!event.shiftKey&&(document.activeElement===last||!dialog.contains(document.activeElement))){event.preventDefault();first.focus();}
-    };
-    document.addEventListener('keydown',handleKeyDown);
-    return()=>{
-      document.removeEventListener('keydown',handleKeyDown);
-      if(previousFocus&&typeof previousFocus.focus==='function')previousFocus.focus();
-    };
-  },[mediaEditorOpen,storyFile]);
+
 
 
   // Keep keyboard focus inside the media studio while it is open.
@@ -1050,6 +1021,37 @@ export default function App() {
   const [storyCaption,setStoryCaption]=useState('');
   const [selectedStory,setSelectedStory]=useState(null);
   const [storyBusy,setStoryBusy]=useState(false);
+
+  // Keep keyboard focus inside the active media/story dialog and restore it on close.
+  useEffect(()=>{
+    const dialog=mediaEditorOpen
+      ? document.querySelector('.media-editor[role="dialog"]')
+      : storyFile ? document.querySelector('.story-creator[role="dialog"]') : null;
+    if(!dialog)return;
+    const previousFocus=document.activeElement;
+    const focusable=()=>Array.from(dialog.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(el=>el.getAttribute('aria-hidden')!=='true'&&el.offsetParent!==null);
+    const items=focusable();
+    if(items[0])items[0].focus();else{dialog.setAttribute('tabindex','-1');dialog.focus();}
+    const handleKeyDown=(event)=>{
+      if(event.key==='Escape'){
+        event.preventDefault();
+        if(mediaEditorOpen)setMediaEditorOpen(false);
+        else{setStoryFile(null);setStoryCaption('');}
+        return;
+      }
+      if(event.key!=='Tab')return;
+      const current=focusable();
+      if(!current.length){event.preventDefault();dialog.focus();return;}
+      const first=current[0],last=current[current.length-1];
+      if(event.shiftKey&&(document.activeElement===first||!dialog.contains(document.activeElement))){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&(document.activeElement===last||!dialog.contains(document.activeElement))){event.preventDefault();first.focus();}
+    };
+    document.addEventListener('keydown',handleKeyDown);
+    return()=>{
+      document.removeEventListener('keydown',handleKeyDown);
+      if(previousFocus&&typeof previousFocus.focus==='function')previousFocus.focus();
+    };
+  },[mediaEditorOpen,storyFile]);
 
   useEffect(() => {
     let alive=true;
