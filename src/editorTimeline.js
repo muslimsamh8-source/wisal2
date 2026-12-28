@@ -100,3 +100,39 @@ export function getAudioFadeGain(time, duration, fadeIn = 0, fadeOut = 0, baseGa
   const fadeOutGain = fadeOut > 0 ? Math.max(0, Math.min(1, remaining / fadeOut)) : 1;
   return Math.max(0, baseGain) * Math.min(fadeInGain, fadeOutGain);
 }
+
+
+export function getStickerKeyframeValues(layer, time) {
+  const defaults = {
+    x: Number.isFinite(layer?.x) ? layer.x : 50,
+    y: Number.isFinite(layer?.y) ? layer.y : 50,
+    size: Number.isFinite(layer?.size) ? layer.size : 76,
+    rotation: Number.isFinite(layer?.rotation) ? layer.rotation : 0,
+    opacity: 1
+  };
+  const frames = Array.isArray(layer?.keyframes)
+    ? [...layer.keyframes].filter(frame => Number.isFinite(frame.time)).sort((a, b) => a.time - b.time)
+    : [];
+  if (!frames.length) return defaults;
+  const read = frame => Object.fromEntries(Object.keys(defaults).map(key => [
+    key, Number.isFinite(frame[key]) ? frame[key] : defaults[key]
+  ]));
+  if (!Number.isFinite(time) || time <= frames[0].time) return read(frames[0]);
+  if (time >= frames[frames.length - 1].time) return read(frames[frames.length - 1]);
+  const rightIndex = frames.findIndex(frame => frame.time >= time);
+  const left = frames[rightIndex - 1], right = frames[rightIndex];
+  const from = read(left), to = read(right);
+  const progress = (time - left.time) / Math.max(0.0001, right.time - left.time);
+  return Object.fromEntries(Object.keys(defaults).map(key => [
+    key, from[key] + (to[key] - from[key]) * progress
+  ]));
+}
+
+export function upsertStickerKeyframe(layer, time, values) {
+  if (!layer || !Number.isFinite(time)) throw new TypeError('A sticker layer and valid keyframe time are required.');
+  const key = Math.max(0, Math.round(time * 10) / 10);
+  const frame = { time: key, ...getStickerKeyframeValues(layer, key), ...values };
+  const frames = (Array.isArray(layer.keyframes) ? layer.keyframes : [])
+    .filter(item => Number.isFinite(item.time) && Math.abs(item.time - key) > 0.001);
+  return [...frames, frame].sort((a, b) => a.time - b.time);
+}
