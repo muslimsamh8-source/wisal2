@@ -914,3 +914,67 @@ a{color:#9CCBFA}
 [dir="rtl"] .app-shell button[aria-label*="Next"] svg{
   transform:scaleX(-1);
 }
+
+
+/* Google-style action hierarchy adapted for Wisal (web/mobile, not automotive sizing) */
+.app-shell .btn-primary,
+.app-shell button.btn-primary,
+.app-shell .primary-button,
+.app-shell .auth-submit,
+.app-shell .creator-share,
+.app-shell .tiktok-next,
+.app-shell .media-editor-done{
+  background:#3979B8!important;
+  color:#F7FAFF!important;
+  border:1px solid #3979B8!important;
+  box-shadow:none!important;
+}
+.app-shell .btn-secondary,
+.app-shell button.btn-secondary,
+.app-shell .secondary-button,
+.app-shell .btn-outline,
+.app-shell button.btn-outline{
+  background:transparent!important;
+  color:#DCEBFA!important;
+  border:1px solid #7397B8!important;
+  box-shadow:none!important;
+}
+.app-shell .btn-text,
+.app-shell .text-button,
+.app-shell button.link-button{
+  background:transparent!important;
+  border-color:transparent!important;
+  color:#9CCBFA!important;
+  box-shadow:none!important;
+}
+.app-shell button.danger,
+.app-shell .btn-danger,
+.app-shell .destructive,
+.app-shell button[data-variant="destructive"]{
+  background:#B42335!important;
+  color:#FFFFFF!important;
+  border:1px solid #B42335!important;
+}
+.app-shell button.danger:hover:not(:disabled),
+.app-shell .btn-danger:hover:not(:disabled),
+.app-shell .destructive:hover:not(:disabled),
+.app-shell button[data-variant="destructive"]:hover:not(:disabled){
+  background:#8F1D2C!important;
+  border-color:#8F1D2C!important;
+}
+.app-shell button:disabled,
+.app-shell .btn:disabled{
+  opacity:.48!important;
+  cursor:not-allowed!important;
+  filter:saturate(.55);
+}
+.app-shell button[aria-busy="true"],
+.app-shell button.is-loading{
+  cursor:progress!important;
+}
+@media(max-width:700px){
+  .app-shell button:not(.mobile-nav button):not(.reel-action),
+  .app-shell .btn{
+    min-height:48px;
+  }
+}
