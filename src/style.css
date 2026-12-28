@@ -1769,3 +1769,52 @@ input:focus,textarea:focus{outline-color:#9fc9bd}
   .capcut-segment{flex-basis:calc(72px * var(--timeline-zoom,1));min-width:calc(72px * var(--timeline-zoom,1))}
   .multi-clip-drag{font-size:15px}
 }
+
+
+/* Mobile bottom navigation — reference-inspired five-action dock */
+@media(max-width:700px){
+  .mobile-nav{
+    height:82px;
+    padding:9px 8px calc(9px + env(safe-area-inset-bottom));
+    align-items:center;
+    justify-content:space-around;
+    gap:2px;
+    background:#fff;
+    border:0;
+    border-radius:25px 25px 0 0;
+    box-shadow:0 -7px 28px rgba(22,35,33,.09);
+    backdrop-filter:none;
+  }
+  .mobile-nav button{
+    position:relative;
+    flex:1 1 20%;
+    min-width:0;
+    min-height:58px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:5px;
+    padding:4px 2px;
+    color:#92999b;
+    background:transparent;
+    border-radius:15px;
+    transition:color .18s ease,transform .18s ease;
+  }
+  .mobile-nav button svg{width:24px;height:24px;stroke-width:1.9}
+  .mobile-nav button small{font-size:10px;line-height:1.1;font-weight:600;white-space:nowrap}
+  .mobile-nav button.active{color:#159a91;background:transparent}
+  .mobile-nav button.active svg{color:#159a91}
+  .mobile-nav button.mobile-nav-create svg{
+    width:28px;height:28px;padding:0;background:transparent;color:#92999b;border-radius:0;
+    stroke-width:1.8;
+  }
+  .mobile-nav button.mobile-nav-create.active svg{color:#159a91;background:transparent}
+  .mobile-nav button:last-child.active svg{
+    width:27px;height:27px;padding:5px;border-radius:50%;
+    color:#fff;background:#159a91;stroke-width:2.1;
+  }
+  .mobile-nav .nav-count{position:absolute;top:3px;right:calc(50% - 21px);min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:#e94f83;color:#fff;font-size:9px;font-style:normal;display:grid;place-items:center;border:2px solid #fff}
+  .layout{margin-bottom:108px!important}
+  .toast{bottom:94px}
+}
