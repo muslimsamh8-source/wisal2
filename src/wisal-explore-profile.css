@@ -358,3 +358,166 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .reels-page .reel-creator,.reels-page .reel-comments-panel{
   background:#193653!important;color:#F7FAFF!important;border-color:#42617F!important;
 }
+
+
+/* WISAL COMPLETE PALETTE PASS — every application surface */
+:root{
+  color-scheme:dark!important;
+  --purple:#3979B8!important;--purple-dark:#2F679F!important;
+  --ink:#F7FAFF!important;--muted:#B6C9DD!important;
+  --line:#42617F!important;--card:#294866!important;--page:#203D5E!important;
+  --soft-purple:#315574!important;--brand:#3979B8!important;
+  --brand-strong:#2F679F!important;--brand-soft:#294866!important;
+  --brand-tint:#355D83!important;--accent:#9CCBFA!important;
+}
+html,body,#root,.app-shell{background:#203D5E!important;color:#F7FAFF!important}
+body,.layout,.feed-column,.right-column,.profile-page,.communities-page,
+.messages-route-placeholder,.wisal-ai-page{color:#F7FAFF!important}
+.topbar,.topbar-pro,.app-header,.main-header,.sidebar-note,
+.profile-settings-card,.profile-settings-heading,.profile-edit-card,
+.profile-header-card,.profile-summary,.suggestions,.stories-card,
+.composer-card,.post-card,.page-panel,.recommendations-panel,
+.community-card,.communities-hero,.communities-toolbar,.follow-list-modal,
+.media-editor,.story-creator,.story-viewer,.auth-modal,.instagram-auth,
+.wisal-call-panel,.wisal-ai-chat,.wisal-ai-header,.tiktok-editor,
+.tiktok-tool-panel,.editor-tool-content,.auto-caption-panel,
+.profile-setting-row,.profile-settings-note,.profile-settings-message,
+.recommendation-post,.recommendation-person,.recommendation-community,
+.recommendations-empty,.communities-empty,.empty-state,.loading-card{
+ background:#294866!important;color:#F7FAFF!important;
+ border-color:#42617F!important;
+ box-shadow:0 8px 24px rgba(8,24,45,.18)!important;
+}
+.topbar,.app-header,.main-header,.sidebar-note,.profile-settings-heading,
+.wisal-ai-header,.tiktok-editor-top,.media-editor>header,
+.story-creator>header,.story-creator>footer{
+ background:#193653!important;color:#F7FAFF!important;border-color:#345574!important;
+}
+.sidebar,.sidebar nav{color:#EAF3FC!important}
+.nav-item,.sidebar .nav-item{color:#B6C9DD!important}
+.nav-item.active,.nav-item:hover,.sidebar .nav-item.active,.sidebar .nav-item:hover{
+ background:#3979B8!important;color:#fff!important
+}
+.brand,.profile-chip,.brand a,.topbar a,.topbar button,
+h1,h2,h3,h4,strong,.section-heading h2,.feed-title h2,
+.profile-identity h2,.public-profile-page h2,.communities-hero h1{
+ color:#F7FAFF!important
+}
+p,small,.muted,.composer-hint,.footer-links,.recommendations-footnote,
+.recommendation-reason,.community-card-reason,.profile-settings-note,
+.profile-settings-status,.media-editor-note,.auth-subtitle,.auth-terms{
+ color:#B6C9DD!important
+}
+.eyebrow,.home-eyebrow,.note-spark,.section-heading button,
+.feed-title span,.profile-settings-shield,.public-username{
+ color:#9CCBFA!important
+}
+button,input,textarea,select{accent-color:#3979B8}
+input,textarea,select,.page-search,.profile-form input,.profile-form textarea,
+.chat-compose input,.comment-input input,.reel-upload input:not([type=file]),
+.creator-picker,.tiktok-picker,.wisal-ai-composer textarea,
+.wa-search,.wa-compose input,.editor-tool-content input,
+.editor-tool-content textarea,.editor-tool-content select{
+ background:#203D5B!important;color:#F7FAFF!important;
+ border:1px solid #42617F!important;
+}
+input::placeholder,textarea::placeholder{color:#A9BED4!important;opacity:1}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{
+ outline:3px solid #9CCBFA!important;outline-offset:2px
+}
+.btn-primary,.auth-submit,.creator-share,.tiktok-next,.public-message-btn,
+.recommendation-follow,.recommendation-join,.wa-compose button,
+.wisal-ai-composer button,.media-editor-done,.story-creator footer button[type=submit]{
+ background:#3979B8!important;color:#fff!important;border:1px solid #5595CF!important;
+ box-shadow:none!important
+}
+.btn-outline,.btn:not(.btn-primary),.profile-actions button,
+.public-profile-actions button,.profile-share-btn,.reel-upload-card button,
+.editor-tool-content button,.editor-transport button,.editor-history-actions button,
+.editor-choice-row button,.editor-look-presets button,.editor-keyframe-controls button,
+.multi-clip-row button,.timeline-zoom-control button,.tiktok-tool-rail button,
+.recommendations-tabs button,.communities-toolbar button{
+ background:#315574!important;color:#EAF3FC!important;border-color:#527391!important
+}
+button:disabled{opacity:.55}
+.icon-button,.action,.post-menu button,.profile-tabs button,
+.public-profile-tabs button,.recommendations-tabs button,
+.editor-track-label,.capcut-track-label{color:#D6E5F3!important}
+.profile-tabs,.public-profile-tabs,.recommendations-tabs,.profile-stats,
+.summary-stats,.post-stats,.composer-bottom,.post-actions,
+.editor-timeline,.editor-timeline-head,.editor-transport,
+.capcut-track-stack,.capcut-segment-track,.capcut-text-clip,
+.capcut-audio-clip,.multi-clip-strip{border-color:#42617F!important}
+.profile-tabs button.active,.public-profile-tabs button.active,
+.recommendations-tabs button.active,.editor-choice-row button.active,
+.editor-look-presets button.active,.editor-tool-rail button.active{
+ background:#3979B8!important;color:#fff!important;border-color:#9CCBFA!important
+}
+.avatar,.story-ring span,.auth-brand-icon,.wisal-ai-mark,.wisal-ai-avatar,
+.community-mark,.editor-sticker-picker button{
+ background:#315F91!important;color:#F7FAFF!important;border-color:#527391!important
+}
+.story-ring{background:linear-gradient(135deg,#9CCBFA,#3979B8,#193653)!important}
+.post-content,.comments-area,.chat-bubble,.recommendation-post,
+.reel-comments-panel,.wisal-ai-message,.wisal-ai-disclaimer,
+.editor-preview-stage,.tiktok-preview-column,.media-editor-preview,
+.story-creator-preview,.story-media,.profile-cover{
+ color:#F7FAFF!important
+}
+.chat-bubble,.recommendation-post,.wisal-ai-message.assistant,
+.editor-preview-stage,.tiktok-preview-column{background:#203D5B!important}
+.chat-bubble.mine,.wisal-ai-message.user{background:#3979B8!important;color:#fff!important}
+.person-row,.notification-row,.suggestion,.recommendation-person,
+.recommendation-community,.community-card-body,.profile-setting-row{
+ border-color:#42617F!important;color:#F7FAFF!important
+}
+.person-row button,.suggestion>button,.recommendation-follow,
+.recommendation-join{background:#315574!important;color:#F7FAFF!important}
+.post-media,.profile-post-tile>img,.profile-post-tile>video,
+.public-profile-tile>img,.public-profile-tile>video{border-color:#42617F!important}
+.modal-backdrop{background:rgba(5,15,28,.82)!important;backdrop-filter:blur(5px)}
+.modal-close,.story-close{background:#315574!important;color:#F7FAFF!important}
+.toast{background:#193653!important;color:#F7FAFF!important;border:1px solid #42617F!important}
+.spinner{border-color:#42617F!important;border-top-color:#9CCBFA!important}
+.mobile-nav{background:#193653!important;border-color:#345574!important}
+.mobile-nav button{color:#B6C9DD!important}
+.mobile-nav button.active{color:#9CCBFA!important}
+.mobile-nav button.mobile-nav-create svg{background:#3979B8!important;color:#fff!important}
+.mobile-nav button.mobile-nav-create small{color:#B6C9DD!important}
+.communities-grid{color:#F7FAFF!important}
+.community-card-art,.profile-cover,.summary-cover{
+ background:linear-gradient(135deg,#193653,#315574 58%,#3979B8)!important
+}
+.reels-page,.reels-page .reels-feed,.reels-page .reel-card,
+.reels-page .reel-card>video,.reel-card>video,.media-editor-preview video,
+.story-media video,.public-reel-tile video{background:#080F19!important}
+.reels-page .reel-comments-panel,.reels-page .reel-creator{
+ background:#193653!important;color:#F7FAFF!important;border-color:#42617F!important
+}
+.reel-action,.reel-caption,.reel-author-line{color:#fff!important}
+.tiktok-editor,.tiktok-workspace,.tiktok-tool-panel,.tiktok-tool-rail,
+.editor-tool-content,.editor-timeline,.editor-preview-stage,
+.editor-transport,.editor-quick-adjust,.editor-trim-control,
+.editor-volume,.editor-audio-fades,.editor-keyframe-controls,
+.editor-keyframe-head,.editor-sticker-picker,.multi-clip-row,
+.multi-clip-select,.multi-clip-trim,.auto-caption-panel{
+ background:#203D5E!important;color:#F7FAFF!important;border-color:#42617F!important
+}
+.tiktok-editor-top,.editor-timeline-head,.multi-clip-heading{
+ background:#193653!important;color:#F7FAFF!important;border-color:#42617F!important
+}
+.capcut-playhead{background:#9CCBFA!important}
+.capcut-audio-clip{background:#315F91!important}
+.capcut-text-clip{background:#3979B8!important}
+.capcut-segment-track{background:#294866!important}
+.public-profile-page .public-profile-empty,.profile-page .profile-empty{
+ background:#203D5B!important;border-color:#527391!important;color:#F7FAFF!important
+}
+.public-profile-page .public-profile-empty p,.profile-page .profile-empty p{color:#B6C9DD!important}
+a{color:#9CCBFA}
+::selection{background:#3979B8;color:#fff}
+@media(max-width:700px){
+ .mobile-nav{background:#193653!important}
+ .layout,.feed-column{background:#203D5E!important}
+ .stories-card,.composer-card,.post-card,.page-panel{background:#294866!important}
+}
