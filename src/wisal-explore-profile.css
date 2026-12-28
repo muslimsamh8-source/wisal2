@@ -253,3 +253,108 @@
 @media(hover:none){
   .profile-page .profile-tile-overlay,.public-profile-page .public-tile-hover{opacity:1;inset:auto 0 0;justify-content:flex-start;padding:7px 8px;background:linear-gradient(transparent,rgba(15,23,42,.58))}
 }
+
+
+/* WISAL GLOBAL NAVY + SLATE BLUE DESIGN SYSTEM
+   Loaded last so this palette applies consistently across every app screen. */
+:root{
+  color-scheme:dark;
+  --purple:#3979B8!important;
+  --purple-dark:#2F679F!important;
+  --ink:#F5F8FC!important;
+  --muted:#B6C9DD!important;
+  --line:#42617F!important;
+  --card:#294866!important;
+  --page:#203D5E!important;
+  --soft-purple:#315574!important;
+  --brand:#3979B8!important;
+  --brand-strong:#2F679F!important;
+  --brand-soft:#294866!important;
+  --brand-tint:#355D83!important;
+  --accent:#9CCBFA!important;
+}
+html,body,#root,.app-shell{background:#203D5E!important;color:#F5F8FC}
+body{color-scheme:dark}
+.app-shell{background:#203D5E!important}
+.topbar,.topbar-pro,.app-header,.main-header{
+  background:#193653!important;color:#F7FAFF!important;border-color:#345574!important;
+}
+.brand,.profile-chip,.topbar a,.topbar button{color:#F7FAFF}
+.brand-mark,.welcome-orb{background:#315F91!important;color:#fff!important;box-shadow:none!important}
+.top-search,.global-search,.search-box{
+  background:#203D5B!important;border-color:#42617F!important;color:#F5F8FC!important;
+}
+.top-search input,.global-search input,.search-box input{color:#F5F8FC!important}
+.top-search input::placeholder,.global-search input::placeholder,.search-box input::placeholder{color:#A9BED4!important}
+.layout{color:#F5F8FC}
+.sidebar{color:#E5EEF8}
+.sidebar .nav-item{color:#B6C9DD!important}
+.sidebar .nav-item.active,.sidebar .nav-item:hover{background:#3979B8!important;color:#fff!important}
+.sidebar-note,.suggestions,.stories-card,.composer-card,.post-card,.profile-summary,
+.page-panel,.profile-page,.public-profile-page,.profile-header-card,.profile-edit-card,
+.profile-cover-card,.community-card,.community-tile,.settings-card,.settings-panel,
+.notification-card,.notification-item,.explore-card,.person-row,.modal-card,.dialog-card,
+.dropdown-menu,.popover-panel,.search-results,.empty-state,.loading-card{
+  background:#294866!important;color:#F5F8FC!important;border-color:#42617F!important;
+  box-shadow:0 8px 24px rgba(8,24,45,.16)!important;
+}
+.sidebar-note{background:#193653!important}
+.sidebar-note p,.welcome-row p,.section-heading p,.muted,.composer-hint,
+.post-head small,.author small,.post-stats,.page-panel small,.profile-page small,
+.public-profile-page small{color:#B6C9DD!important}
+.welcome-row h1,.section-heading h2,.feed-title h2,.post-card h2,.post-card h3,
+.profile-page h2,.public-profile-page h2,.page-panel h1,.page-panel h2,
+.person-row b,.community-card h3{color:#F7FAFF!important}
+.eyebrow,.note-spark,.section-heading button,.feed-title span{color:#9CCBFA!important}
+.stories-list .story,.story{color:#D8E6F4!important}
+.story-ring span,.story-ring.own span{background:#203D5B!important;color:#DCEBFA!important;border-color:#42617F!important}
+.story-ring{background:linear-gradient(135deg,#9CCBFA,#3979B8,#193653)!important}
+.composer-top textarea,.post-content,.comment-input input,.page-search input,
+.page-search textarea,.profile-page input,.profile-page textarea,.profile-page select,
+.public-profile-page input,.public-profile-page textarea,.settings-panel input,
+.settings-panel textarea,.settings-panel select,.modal-card input,.modal-card textarea,
+.modal-card select{
+  background:#203D5B!important;color:#F5F8FC!important;border-color:#42617F!important;
+}
+input::placeholder,textarea::placeholder{color:#A9BED4!important;opacity:1}
+.composer-bottom,.post-actions,.post-stats,.profile-tabs,.public-profile-tabs,
+.page-tabs,.settings-tabs{border-color:#42617F!important}
+.btn-primary,.primary-button,.btn-primary:hover,.profile-actions .primary,
+.public-profile-actions .primary,.page-search button,.comment-input button{
+  background:#3979B8!important;color:#fff!important;border-color:#5595CF!important;
+  box-shadow:none!important;
+}
+.btn-outline,.btn-secondary,.secondary-button,.profile-actions button,
+.public-profile-actions button,.page-panel button:not(.btn-primary){
+  background:#315574!important;color:#EAF3FC!important;border-color:#527391!important;
+}
+.icon-button,.post-actions button,.post-menu button,.profile-tabs button,
+.public-profile-tabs button,.page-tabs button{color:#C6D8EA!important}
+.icon-button:hover,.post-actions button:hover,.profile-tabs button.active,
+.public-profile-tabs button.active,.page-tabs button.active{
+  background:#3979B8!important;color:#fff!important;
+}
+.avatar{background:#315F91!important;color:#F7FAFF!important}
+.avatar.xl{border-color:#294866!important;box-shadow:0 3px 12px rgba(8,24,45,.35)!important}
+hr,.divider,.post-card hr{border-color:#42617F!important}
+a{color:#9CCBFA}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{
+  outline:3px solid #9CCBFA!important;outline-offset:2px
+}
+::selection{background:#3979B8;color:#fff}
+.toast,.toast-message{background:#193653!important;color:#F7FAFF!important;border-color:#42617F!important}
+.tooltip,.menu-popover{background:#193653!important;color:#F7FAFF!important;border-color:#42617F!important}
+@media(max-width:700px){
+  .topbar{background:#193653!important}
+  .mobile-nav{background:#193653!important;border-color:#345574!important;box-shadow:0 -5px 28px rgba(8,24,45,.28)!important}
+  .mobile-nav button{color:#B6C9DD!important}
+  .mobile-nav button.active,.mobile-nav button.active svg{color:#9CCBFA!important}
+  .mobile-nav button.mobile-nav-create svg{background:#3979B8!important;color:#fff!important}
+  .mobile-nav button.mobile-nav-create small{color:#B6C9DD!important}
+}
+/* Keep full-bleed video surfaces and their white overlays readable. */
+.reels-page,.reels-page .reels-feed,.reels-page .reel-card,
+.reels-page .reel-card>video{background:#080F19!important}
+.reels-page .reel-creator,.reels-page .reel-comments-panel{
+  background:#193653!important;color:#F7FAFF!important;border-color:#42617F!important;
+}
