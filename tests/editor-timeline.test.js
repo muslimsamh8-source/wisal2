@@ -61,3 +61,16 @@ test('keeps legacy text layers without a clip id visible on every clip', () => {
   assert.equal(isTextLayerVisible(layer, 'clip-b', 1), true);
   assert.equal(isTextLayerVisible({ ...layer, text: '  ' }, 'clip-a', 1), false);
 });
+
+import { buildEditorFilter } from '../src/editorTimeline.js';
+
+test('builds the same composable filter string for preview and export', () => {
+  assert.equal(
+    buildEditorFilter({ none: 'none', vivid: 'saturate(1.35)' }, 'vivid', { brightness: 1.1, contrast: 1.2, saturation: 0.8, warmth: 0.25 }),
+    'saturate(1.35) brightness(1.1) contrast(1.2) saturate(0.8) sepia(0.25)'
+  );
+});
+
+test('uses safe neutral defaults for missing or invalid adjustments', () => {
+  assert.equal(buildEditorFilter({ none: 'none' }, 'missing', { brightness: NaN }), 'none brightness(1) contrast(1) saturate(1) sepia(0)');
+});
