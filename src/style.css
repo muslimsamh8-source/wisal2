@@ -1520,3 +1520,38 @@ input:focus,textarea:focus{outline-color:#9fc9bd}
     grid-column:1/-1;
   }
 }
+
+
+/* Transition tool: compact, accessible controls on desktop and mobile */
+.reels-page .tiktok-editor .tiktok-tool-rail button[aria-pressed="true"]{
+  border-color:#68c9b4;
+  color:#b7f2e5;
+  background:#203a36;
+}
+.reels-page .tiktok-editor .editor-tool-content .editor-choice-row button{
+  min-height:42px;
+  padding:9px 15px;
+  border:1px solid #39434d;
+  border-radius:9px;
+  background:#252b32;
+  color:#f4f6f8;
+}
+.reels-page .tiktok-editor .editor-tool-content .editor-choice-row button.selected{
+  border-color:#68c9b4;
+  background:#203a36;
+  color:#b7f2e5;
+}
+@media (max-width:640px){
+  .reels-page .tiktok-editor .tiktok-tool-rail{
+    display:grid;
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    gap:7px;
+  }
+  .reels-page .tiktok-editor .tiktok-tool-rail button{
+    min-width:0;
+    padding:9px 3px;
+  }
+  .reels-page .tiktok-editor .tiktok-tool-rail button small{
+    font-size:10px;
+  }
+}
