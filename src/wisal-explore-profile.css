@@ -696,3 +696,88 @@ a{color:#9CCBFA}
 .app-shell .mobile-nav button{
   box-shadow:none!important;
 }
+
+
+/* MOBILE BOTTOM NAV — balanced five-item hierarchy */
+@media(max-width:700px){
+  .mobile-nav{
+    display:grid!important;
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    align-items:center!important;
+    justify-items:stretch!important;
+    gap:2px!important;
+    height:calc(68px + env(safe-area-inset-bottom))!important;
+    min-height:calc(68px + env(safe-area-inset-bottom))!important;
+    padding:5px 8px calc(5px + env(safe-area-inset-bottom))!important;
+    border-top:1px solid #42617F!important;
+    border-radius:16px 16px 0 0!important;
+    box-shadow:0 -4px 18px rgba(8,24,45,.18)!important;
+  }
+  .mobile-nav>button{
+    position:relative!important;
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:center!important;
+    justify-content:center!important;
+    justify-self:stretch!important;
+    gap:3px!important;
+    width:100%!important;
+    min-width:0!important;
+    min-height:52px!important;
+    height:52px!important;
+    padding:4px 1px!important;
+    border:0!important;
+    border-radius:10px!important;
+    background:transparent!important;
+    color:#B6C9DD!important;
+    line-height:1!important;
+    transform:none!important;
+  }
+  .mobile-nav>button svg{
+    display:block!important;
+    width:21px!important;
+    height:21px!important;
+    flex:0 0 21px!important;
+    stroke-width:1.8!important;
+  }
+  .mobile-nav>button small{
+    display:block!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+    white-space:nowrap!important;
+    font-size:9px!important;
+    line-height:12px!important;
+    font-weight:600!important;
+    color:inherit!important;
+  }
+  .mobile-nav>button.active{
+    color:#9CCBFA!important;
+    background:rgba(156,203,250,.10)!important;
+  }
+  .mobile-nav>button.active small{font-weight:750!important}
+  .mobile-nav>button.mobile-nav-create{
+    background:transparent!important;
+    color:#F7FAFF!important;
+  }
+  .mobile-nav>button.mobile-nav-create svg{
+    width:25px!important;height:25px!important;flex-basis:25px!important;
+    padding:4px!important;border-radius:8px!important;
+    background:#3979B8!important;color:#fff!important;
+  }
+  .mobile-nav>button.mobile-nav-create.active{background:rgba(156,203,250,.10)!important}
+  .mobile-nav .nav-count{
+    position:absolute!important;
+    top:2px!important;
+    left:calc(50% + 5px)!important;
+    right:auto!important;
+    margin:0!important;
+    min-width:15px!important;
+    height:15px!important;
+    padding:0 4px!important;
+    border-radius:9px!important;
+    font-size:9px!important;
+    line-height:15px!important;
+  }
+  .layout{padding-bottom:calc(82px + env(safe-area-inset-bottom))!important}
+}
