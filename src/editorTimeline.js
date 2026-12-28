@@ -50,3 +50,34 @@ export function buildEditorFilter(filters, selectedFilter, adjustments = {}) {
   const warmth = Number.isFinite(adjustments.warmth) ? adjustments.warmth : 0;
   return [preset, `brightness(${brightness})`, `contrast(${contrast})`, `saturate(${saturation})`, `sepia(${warmth})`].join(' ');
 }
+
+
+export function getTextKeyframeValues(layer, time) {
+  const defaults = { x: 0, y: 0, scale: 1, opacity: 1 };
+  const frames = Array.isArray(layer?.keyframes)
+    ? [...layer.keyframes].filter(frame => Number.isFinite(frame.time)).sort((a, b) => a.time - b.time)
+    : [];
+  if (!frames.length) return defaults;
+  const read = frame => ({
+    x: Number.isFinite(frame.x) ? frame.x : defaults.x,
+    y: Number.isFinite(frame.y) ? frame.y : defaults.y,
+    scale: Number.isFinite(frame.scale) ? frame.scale : defaults.scale,
+    opacity: Number.isFinite(frame.opacity) ? frame.opacity : defaults.opacity
+  });
+  if (time <= frames[0].time) return read(frames[0]);
+  if (time >= frames[frames.length - 1].time) return read(frames[frames.length - 1]);
+  const rightIndex = frames.findIndex(frame => frame.time >= time);
+  const left = frames[rightIndex - 1], right = frames[rightIndex];
+  const from = read(left), to = read(right);
+  const progress = (time - left.time) / Math.max(0.0001, right.time - left.time);
+  return Object.fromEntries(Object.keys(defaults).map(key => [key, from[key] + (to[key] - from[key]) * progress]));
+}
+
+export function upsertTextKeyframe(layer, time, values) {
+  if (!layer || !Number.isFinite(time)) throw new TypeError('A text layer and valid keyframe time are required.');
+  const key = Math.max(0, Math.round(time * 10) / 10);
+  const current = getTextKeyframeValues(layer, key);
+  const frame = { time: key, ...current, ...values };
+  const frames = (Array.isArray(layer.keyframes) ? layer.keyframes : []).filter(item => Math.abs(item.time - key) > 0.001);
+  return [...frames, frame].sort((a, b) => a.time - b.time);
+}
