@@ -138,6 +138,8 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     if(!activeTimelineClipId){const first=next[0];setActiveTimelineClipId(first.id);setVideoFile(first.file);setVideoDuration(first.duration);setTrimStart(first.trimStart);setTrimEnd(first.trimEnd);setClipSegments([{id:1,start:0,end:first.duration}]);setActiveSegmentId(1);}
     if(additions.length<files.length)onMessage('Some selected files could not be read and were skipped.');
   }
+  useEffect(()=>{if(!activeTimelineClipId||!videoDuration)return;setTimelineClips(items=>items.map(clip=>clip.id===activeTimelineClipId?{...clip,trimStart:Math.max(0,Math.min(trimStart,clip.duration-.15)),trimEnd:Math.min(clip.duration,Math.max(trimEnd,trimStart+.15))}:clip));},[activeTimelineClipId,trimStart,trimEnd,videoDuration]);
+
   function selectTimelineClip(clip) {
     if(!clip||clip.id===activeTimelineClipId)return;
     creatorVideoRef.current?.pause();setEditorPlaying(false);setActiveTimelineClipId(clip.id);setVideoFile(clip.file);setVideoDuration(clip.duration);setTrimStart(clip.trimStart);setTrimEnd(clip.trimEnd);setClipSegments([{id:1,start:clip.trimStart,end:clip.trimEnd}]);setActiveSegmentId(1);setPlayhead(clip.trimStart);
@@ -357,7 +359,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
       const {data:{publicUrl}}=supabase.storage.from('reels').getPublicUrl(path);
       const {error:insertError}=await supabase.from('reels').insert({user_id:session.user.id,video_url:publicUrl,caption:caption.trim()});
       if(insertError){await supabase.storage.from('reels').remove([path]);throw insertError;}
-      setCaption('');setVideoFile(null);setVideoDuration(0);setTrimStart(0);setTrimEnd(0);setShowUpload(false);if(musicPreviewUrl)URL.revokeObjectURL(musicPreviewUrl);setMusicPreviewUrl('');setMusicFile(null);setPlayhead(0);
+      setCaption('');setVideoFile(null);setTimelineClips([]);setActiveTimelineClipId(null);setVideoDuration(0);setTrimStart(0);setTrimEnd(0);setShowUpload(false);if(musicPreviewUrl)URL.revokeObjectURL(musicPreviewUrl);setMusicPreviewUrl('');setMusicFile(null);setPlayhead(0);
       const input=document.getElementById('wisal-reel-file');if(input)input.value='';
       onMessage('Reel published successfully.');
       await loadReels();
