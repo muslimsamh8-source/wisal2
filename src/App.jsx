@@ -1303,7 +1303,7 @@ export default function App() {
       <button type="button" className={activeNav==='home'?'active':''} onClick={()=>setActiveNav('home')} aria-label="Home"><Icon name="home"/><small>Home</small></button>
       <button type="button" className={activeNav==='search'?'active':''} onClick={()=>setActiveNav('search')} aria-label="Explore"><Icon name="search"/><small>Explore</small></button>
       <button type="button" className={`mobile-nav-create ${activeNav==='reels'?'active':''}`} onClick={()=>{if(!session){setAuthMode('login');setAuthOpen(true);return;}setActiveNav('reels');setCreateReelRequest(value=>value+1);}} aria-label="Create video"><Icon name="plus"/><small>Create</small></button>
-      <button type="button" className={activeNav==='heart'?'active':''} onClick={()=>{if(!session){setAuthMode('login');setAuthOpen(true);return}setActiveNav('heart')}} aria-label="Notifications"><Icon name="heart"/><small>Notifications</small>{unreadNotificationCount>0&&<i className="nav-count">{unreadNotificationCount>99?'99+':unreadNotificationCount}</i>}</button>
+      <button type="button" className={activeNav==='heart'?'active':''} onClick={()=>{if(!session){setAuthMode('login');setAuthOpen(true);return}setActiveNav('heart')}} aria-label="Notifications"><Icon name="bell"/><small>Notifications</small>{unreadNotificationCount>0&&<i className="nav-count">{unreadNotificationCount>99?'99+':unreadNotificationCount}</i>}</button>
       <button type="button" className={activeNav==='user'?'active':''} onClick={()=>{if(!session){setAuthMode('login');setAuthOpen(true);return}setActiveNav('user')}} aria-label="Account"><Icon name="user"/><small>Account</small></button>
     </nav>
 
