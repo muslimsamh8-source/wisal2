@@ -1581,3 +1581,11 @@ input:focus,textarea:focus{outline-color:#9fc9bd}
 .editor-keyframe-controls label b{color:#fff;font-variant-numeric:tabular-nums}
 .editor-keyframe-controls input{grid-column:1/-1;width:100%;accent-color:#26988d}
 @media(max-width:700px){.editor-keyframe-controls{gap:8px}.editor-keyframe-head{align-items:flex-start}}
+
+
+/* Sticker overlays and timeline controls */
+.editor-sticker-overlay{position:absolute;z-index:4;line-height:1;pointer-events:none;filter:drop-shadow(0 2px 4px #0009);transform-origin:center center}
+.editor-sticker-picker{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.editor-sticker-picker button{min-height:40px;border:1px solid #ffffff22;border-radius:9px;background:#252930;color:#fff;font-size:23px}
+.editor-sticker-picker button:active{background:#174b47;border-color:#26988d}
+@media(max-width:700px){.editor-sticker-picker{grid-template-columns:repeat(4,minmax(0,1fr))}.editor-sticker-picker button{min-height:44px}}
