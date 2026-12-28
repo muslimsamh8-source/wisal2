@@ -64,6 +64,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   const [musicFadeIn,setMusicFadeIn] = useState(0);
   const [musicFadeOut,setMusicFadeOut] = useState(0);
   const [playhead,setPlayhead] = useState(0);
+  const [timelineZoom,setTimelineZoom] = useState(1);
   const [clipSegments,setClipSegments] = useState([]);
   const [activeSegmentId,setActiveSegmentId] = useState(null);
   const editorUndoRef = useRef([]);
@@ -160,6 +161,16 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
   function reorderTimelineClip(index,direction) {
     const target=index+direction;if(target<0||target>=timelineClips.length)return;
     setTimelineClips(items=>moveTimelineClip(items,index,target));
+  }
+
+  function dropTimelineClip(targetId,event) {
+    event.preventDefault();
+    const sourceId=event.dataTransfer?.getData('text/plain');
+    if(!sourceId||sourceId===targetId)return;
+    const from=timelineClips.findIndex(clip=>clip.id===sourceId);
+    const to=timelineClips.findIndex(clip=>clip.id===targetId);
+    if(from<0||to<0)return;
+    setTimelineClips(items=>moveTimelineClip(items,from,to));
   }
   function deleteTimelineClip(id) {
     const next=removeTimelineClip(timelineClips,id);setTimelineClips(next);
@@ -569,7 +580,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
         ? <button type="button" className="creator-picker tiktok-picker" onClick={()=>videoInputRef.current?.click()}><span>＋</span><b>Add videos</b><small>Select one or more clips from your gallery</small></button>
         : <div className="tiktok-workspace">
             <div className="tiktok-preview-column">
-              {timelineClips.length>0&&<div className="multi-clip-strip"><div className="multi-clip-heading"><b>Media library · {timelineClips.length}</b><button type="button" onClick={()=>videoInputRef.current?.click()}>＋ Add clips</button></div>{timelineClips.map((clip,index)=><div className={'multi-clip-row '+(clip.id===activeTimelineClipId?'active':'')} key={clip.id}><button type="button" className="multi-clip-select" onClick={()=>selectTimelineClip(clip)}><b>{index+1}. {clip.file.name}</b><small>{clip.duration.toFixed(1)}s</small></button><button type="button" aria-label={'Move '+clip.file.name+' earlier'} disabled={index===0} onClick={()=>reorderTimelineClip(index,-1)}>↑</button><button type="button" aria-label={'Move '+clip.file.name+' later'} disabled={index===timelineClips.length-1} onClick={()=>reorderTimelineClip(index,1)}>↓</button><button type="button" aria-label={'Remove '+clip.file.name} onClick={()=>deleteTimelineClip(clip.id)}>×</button></div>)}</div>}
+              {timelineClips.length>0&&<div className="multi-clip-strip"><div className="multi-clip-heading"><b>Media library · {timelineClips.length}</b><button type="button" onClick={()=>videoInputRef.current?.click()}>＋ Add clips</button></div>{timelineClips.map((clip,index)=><div className={'multi-clip-row '+(clip.id===activeTimelineClipId?'active':'')} key={clip.id} draggable onDragStart={e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',clip.id)}} onDragOver={e=>e.preventDefault()} onDrop={e=>dropTimelineClip(clip.id,e)}><span className="multi-clip-drag" aria-hidden="true">⠿</span><button type="button" className="multi-clip-select" onClick={()=>selectTimelineClip(clip)}><b>{index+1}. {clip.file.name}</b><small>{clip.duration.toFixed(1)}s</small></button><button type="button" aria-label={'Move '+clip.file.name+' earlier'} disabled={index===0} onClick={()=>reorderTimelineClip(index,-1)}>↑</button><button type="button" aria-label={'Move '+clip.file.name+' later'} disabled={index===timelineClips.length-1} onClick={()=>reorderTimelineClip(index,1)}>↓</button><button type="button" aria-label={'Remove '+clip.file.name} onClick={()=>deleteTimelineClip(clip.id)}>×</button></div>)}</div>}
               <div className="editor-preview-stage">
                 <video ref={creatorVideoRef} src={videoPreviewUrl} controls playsInline preload="metadata"
                   style={{filter:editorVisualFilter,objectFit:cropMode,transform:`rotate(${editorRotation}deg) scaleX(${editorMirror?-1:1})`}}
@@ -581,7 +592,8 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
               <div className="editor-timeline">
                 <div className="editor-timeline-head"><b>Timeline</b><span>{Math.max(0,trimEnd-trimStart).toFixed(1)}s</span></div>
                 <div className="editor-transport"><button type="button" onClick={toggleEditorPlayback}>{editorPlaying?'Ⅱ Pause':'▶ Play'}</button><button type="button" onClick={()=>{if(creatorVideoRef.current){creatorVideoRef.current.currentTime=trimStart;setPlayhead(trimStart)}}}>↤ Start</button><span>{playhead.toFixed(1)}s / {videoDuration.toFixed(1)}s</span></div>
-                <div className="capcut-track-stack">
+                <div className="timeline-zoom-control"><span>Timeline zoom</span><input aria-label="Timeline zoom" type="range" min="1" max="3" step=".25" value={timelineZoom} onChange={e=>setTimelineZoom(Number(e.target.value))}/><b>{timelineZoom.toFixed(2)}×</b></div>
+                <div className="capcut-track-stack" style={{'--timeline-zoom':timelineZoom}}>
                   <div className="capcut-track-label">VIDEO</div><div className="capcut-segment-track">{(clipSegments.length?clipSegments:[{id:0,start:trimStart,end:trimEnd}]).map((segment,index)=><button type="button" key={segment.id} className={`capcut-video-clip capcut-segment ${activeSegmentId===segment.id?'selected':''}`} onClick={()=>{setActiveSegmentId(segment.id);if(creatorVideoRef.current){creatorVideoRef.current.currentTime=segment.start;setPlayhead(segment.start)}}}>▰ Clip {index+1}<small>{(segment.end-segment.start).toFixed(1)}s</small></button>)}</div>
                   <div className="capcut-track-label">TEXT</div><div className="capcut-segment-track">{textLayers.filter(layer=>!layer.clipId||layer.clipId===activeTimelineClipId).map((layer,index)=><button type="button" key={layer.id} className={"capcut-text-clip capcut-segment "+(activeTextLayerId===layer.id?"selected":"")} onClick={()=>{setActiveTextLayerId(layer.id);setEditorTool("text");if(creatorVideoRef.current){creatorVideoRef.current.currentTime=layer.start;setPlayhead(layer.start)}}}>T {layer.text||("Text "+(index+1))}<small>{layer.start.toFixed(1)}–{layer.end.toFixed(1)}s</small></button>)}<button type="button" className="capcut-text-clip" onClick={addTextLayer}>＋ Add</button></div>
                   <div className="capcut-track-label">STICKERS</div><div className="capcut-segment-track">{stickerLayers.filter(layer=>!layer.clipId||layer.clipId===activeTimelineClipId).map((layer,index)=><button type="button" key={layer.id} className={"capcut-text-clip capcut-segment "+(activeStickerId===layer.id?"selected":"")} onClick={()=>{setActiveStickerId(layer.id);setEditorTool('stickers');if(creatorVideoRef.current){creatorVideoRef.current.currentTime=layer.start;setPlayhead(layer.start)}}}>{layer.emoji} Sticker {index+1}<small>{layer.start.toFixed(1)}–{layer.end.toFixed(1)}s</small></button>)}<button type="button" className="capcut-text-clip" onClick={()=>setEditorTool('stickers')}>＋ Add</button></div>
