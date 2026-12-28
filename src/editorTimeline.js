@@ -35,3 +35,9 @@ export function getTimelineDuration(clips) {
   if (!Array.isArray(clips)) throw new TypeError('Clips must be an array.');
   return clips.reduce((total, clip) => total + Math.max(0, clip.trimEnd - clip.trimStart), 0);
 }
+
+export function isTextLayerVisible(layer, clipId, currentTime) {
+  if (!layer || typeof layer.text !== 'string' || !layer.text.trim()) return false;
+  if (layer.clipId != null && layer.clipId !== clipId) return false;
+  return Number.isFinite(currentTime) && currentTime >= layer.start && currentTime <= layer.end;
+}
