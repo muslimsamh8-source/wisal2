@@ -81,3 +81,13 @@ export function upsertTextKeyframe(layer, time, values) {
   const frames = (Array.isArray(layer.keyframes) ? layer.keyframes : []).filter(item => Math.abs(item.time - key) > 0.001);
   return [...frames, frame].sort((a, b) => a.time - b.time);
 }
+
+
+export function isOverlayVisible(layer, clipId, currentTime) {
+  return Boolean(layer && layer.clipId != null ? layer.clipId === clipId : true)
+    && Number.isFinite(currentTime)
+    && Number.isFinite(layer?.start)
+    && Number.isFinite(layer?.end)
+    && currentTime >= layer.start
+    && currentTime <= layer.end;
+}
