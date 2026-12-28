@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTimelineClip, getTimelineDuration, moveTimelineClip, removeTimelineClip, updateTimelineClipTrim } from '../src/editorTimeline.js';
+import { createTimelineClip, getTimelineDuration, isTextLayerVisible, moveTimelineClip, removeTimelineClip, updateTimelineClipTrim } from '../src/editorTimeline.js';
 
 const file = name => ({ name, type: 'video/mp4' });
 const clip = (id, duration) => ({ id, file: file(id), duration, trimStart: 0, trimEnd: duration });
@@ -46,4 +46,18 @@ test('rejects trim ranges outside source or shorter than 0.15 seconds', () => {
 test('calculates total timeline duration after individual trims', () => {
   const clips = updateTimelineClipTrim([clip('a', 8), clip('b', 5)], 'a', 1, 6);
   assert.equal(getTimelineDuration(clips), 10);
+});
+
+test('shows a text layer only on its assigned clip and within its time range', () => {
+  const layer = { text: 'Hello', clipId: 'clip-a', start: 2, end: 4 };
+  assert.equal(isTextLayerVisible(layer, 'clip-a', 3), true);
+  assert.equal(isTextLayerVisible(layer, 'clip-b', 3), false);
+  assert.equal(isTextLayerVisible(layer, 'clip-a', 4.1), false);
+});
+
+test('keeps legacy text layers without a clip id visible on every clip', () => {
+  const layer = { text: 'Legacy', start: 0, end: 2 };
+  assert.equal(isTextLayerVisible(layer, 'clip-a', 1), true);
+  assert.equal(isTextLayerVisible(layer, 'clip-b', 1), true);
+  assert.equal(isTextLayerVisible({ ...layer, text: '  ' }, 'clip-a', 1), false);
 });
