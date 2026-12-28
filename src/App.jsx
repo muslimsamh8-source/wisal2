@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabase';
-import { createTimelineClip, moveTimelineClip, removeTimelineClip } from './editorTimeline';
+import { createTimelineClip, isTextLayerVisible, moveTimelineClip, removeTimelineClip } from './editorTimeline';
 
 const initials = (name='') => name.trim().slice(0,1) || 'W';
 const authRedirectUrl = () => new URL(import.meta.env.BASE_URL || '/', window.location.origin).toString();
@@ -201,7 +201,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     rememberEditorChange();
     const id=Date.now();
     const start=Math.max(0,Math.min(playhead,Math.max(0,videoDuration-.5)));
-    const layer={id,text:'New text',start,end:Math.max(start+.5,videoDuration||start+3),position:'center',color:'#ffffff'};
+    const layer={id,clipId:activeTimelineClipId||'single',text:'New text',start,end:Math.max(start+.5,videoDuration||start+3),position:'center',color:'#ffffff'};
     setTextLayers(items=>[...items,layer]);setActiveTextLayerId(id);setEditorTool('text');
   }
   function updateTextLayer(id,patch) { rememberEditorChange();setTextLayers(items=>items.map(layer=>layer.id===id?{...layer,...patch}:layer)); }
@@ -306,6 +306,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
         recorder.onerror=()=>reject(new Error('Video export failed. Try fewer or shorter clips.'));
         recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||mimeType}));
       });
+      let activeExportClipId=exportJobs[0].clip.id;
       const drawFrame=()=>{
         if(video.readyState>=2&&video.videoWidth&&video.videoHeight){
           const width=canvas.width,height=canvas.height,rotation=((editorRotation%360)+360)%360;
@@ -316,7 +317,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
           const scale=(cropMode==='contain'?Math.min:Math.max)(viewW/video.videoWidth,viewH/video.videoHeight);
           const drawW=video.videoWidth*scale,drawH=video.videoHeight*scale;
           ctx.drawImage(video,-drawW/2,-drawH/2,drawW,drawH);ctx.restore();
-          textLayers.filter(layer=>layer.text.trim()&&video.currentTime>=layer.start&&video.currentTime<=layer.end).forEach(layer=>{
+          textLayers.filter(layer=>isTextLayerVisible(layer,activeExportClipId,video.currentTime)).forEach(layer=>{
             ctx.save();ctx.filter='none';ctx.fillStyle=layer.color||'#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';
             ctx.font='800 54px system-ui, sans-serif';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=10;ctx.shadowOffsetY=3;
             const wrapped=[];let line='';
@@ -335,6 +336,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
       exportTimer=setTimeout(()=>{if(recorder.state==='recording'){video.pause();recorder.stop();}},180000);
       for(let index=0;index<exportJobs.length;index++){
         const job=exportJobs[index];
+        activeExportClipId=job.clip.id;
         if(index>0&&exportJobs[index-1].clip.id!==job.clip.id)await loadSource(job.clip);
         video.playbackRate=playbackSpeed;
         await seekTo(job.start);
@@ -464,14 +466,14 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
                   onLoadedMetadata={e=>{const duration=e.currentTarget.duration||0;setVideoDuration(duration);setTrimStart(0);setTrimEnd(duration);setClipSegments([{id:1,start:0,end:duration}]);setActiveSegmentId(1);e.currentTarget.playbackRate=playbackSpeed;e.currentTarget.volume=videoVolume}}
                   onTimeUpdate={e=>setPlayhead(e.currentTarget.currentTime)}
                   onPlay={()=>setEditorPlaying(true)} onPause={()=>setEditorPlaying(false)}/>
-                {textLayers.filter(layer=>layer.text.trim()&&playhead>=layer.start&&playhead<=layer.end).map(layer=><div key={layer.id} className={'editor-text-overlay position-'+layer.position} style={{color:layer.color}}>{layer.text}</div>)}
+                {textLayers.filter(layer=>isTextLayerVisible(layer,activeTimelineClipId||'single',playhead)).map(layer=><div key={layer.id} className={'editor-text-overlay position-'+layer.position} style={{color:layer.color}}>{layer.text}</div>)}
               </div>
               <div className="editor-timeline">
                 <div className="editor-timeline-head"><b>Timeline</b><span>{Math.max(0,trimEnd-trimStart).toFixed(1)}s</span></div>
                 <div className="editor-transport"><button type="button" onClick={toggleEditorPlayback}>{editorPlaying?'Ⅱ Pause':'▶ Play'}</button><button type="button" onClick={()=>{if(creatorVideoRef.current){creatorVideoRef.current.currentTime=trimStart;setPlayhead(trimStart)}}}>↤ Start</button><span>{playhead.toFixed(1)}s / {videoDuration.toFixed(1)}s</span></div>
                 <div className="capcut-track-stack">
                   <div className="capcut-track-label">VIDEO</div><div className="capcut-segment-track">{(clipSegments.length?clipSegments:[{id:0,start:trimStart,end:trimEnd}]).map((segment,index)=><button type="button" key={segment.id} className={`capcut-video-clip capcut-segment ${activeSegmentId===segment.id?'selected':''}`} onClick={()=>{setActiveSegmentId(segment.id);if(creatorVideoRef.current){creatorVideoRef.current.currentTime=segment.start;setPlayhead(segment.start)}}}>▰ Clip {index+1}<small>{(segment.end-segment.start).toFixed(1)}s</small></button>)}</div>
-                  <div className="capcut-track-label">TEXT</div><div className="capcut-segment-track">{textLayers.map((layer,index)=><button type="button" key={layer.id} className={"capcut-text-clip capcut-segment "+(activeTextLayerId===layer.id?"selected":"")} onClick={()=>{setActiveTextLayerId(layer.id);setEditorTool("text");if(creatorVideoRef.current){creatorVideoRef.current.currentTime=layer.start;setPlayhead(layer.start)}}}>T {layer.text||("Text "+(index+1))}<small>{layer.start.toFixed(1)}–{layer.end.toFixed(1)}s</small></button>)}<button type="button" className="capcut-text-clip" onClick={addTextLayer}>＋ Add</button></div>
+                  <div className="capcut-track-label">TEXT</div><div className="capcut-segment-track">{textLayers.filter(layer=>!layer.clipId||layer.clipId===activeTimelineClipId).map((layer,index)=><button type="button" key={layer.id} className={"capcut-text-clip capcut-segment "+(activeTextLayerId===layer.id?"selected":"")} onClick={()=>{setActiveTextLayerId(layer.id);setEditorTool("text");if(creatorVideoRef.current){creatorVideoRef.current.currentTime=layer.start;setPlayhead(layer.start)}}}>T {layer.text||("Text "+(index+1))}<small>{layer.start.toFixed(1)}–{layer.end.toFixed(1)}s</small></button>)}<button type="button" className="capcut-text-clip" onClick={addTextLayer}>＋ Add</button></div>
                   <div className="capcut-track-label">AUDIO</div><button type="button" className="capcut-audio-clip" onClick={()=>musicFile?setEditorTool('sound'):audioInputRef.current?.click()}>{musicFile?`♫ ${musicFile.name}`:'+ Add music track'}</button>
                 </div>
                 <label className="capcut-playhead">Playhead <input type="range" min={trimStart} max={Math.max(trimStart+.1,trimEnd)} step=".1" value={Math.min(playhead,Math.max(trimStart,trimEnd))} onChange={e=>{const value=Number(e.target.value);setPlayhead(value);if(creatorVideoRef.current)creatorVideoRef.current.currentTime=value}}/></label>
