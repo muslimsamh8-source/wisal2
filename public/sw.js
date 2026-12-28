@@ -1,10 +1,27 @@
-const CACHE_NAME = 'wisal-shell-v7';
+const CACHE_NAME = 'wisal-shell-v8';
 const BASE_URL = self.registration.scope;
+
+async function cacheAppShell(cache, request, response) {
+  if (!response || !response.ok) return;
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('text/html')) return;
+  const html = await response.clone().text();
+  // Never preserve a GitHub Pages placeholder as the offline app shell.
+  if (!html.includes('id="root"') || !html.includes('type="module"')) return;
+  await cache.put(request, response);
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.add(BASE_URL))
+      .then(async (cache) => {
+        try {
+          const response = await fetch(BASE_URL, { cache: 'no-store' });
+          await cacheAppShell(cache, BASE_URL, response);
+        } catch (error) {
+          // Installation can continue; a later online navigation can fill the cache.
+        }
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -24,12 +41,18 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        .then(async (response) => {
+          const cache = await caches.open(CACHE_NAME);
+          await cacheAppShell(cache, request, response.clone());
           return response;
         })
-        .catch(async () => (await caches.match(request)) || (await caches.match(BASE_URL)))
+        .catch(async () => {
+          const cached = await caches.match(request) || await caches.match(BASE_URL);
+          return cached || new Response('Wisal is offline. Please reconnect and reload.', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+          });
+        })
     );
     return;
   }
