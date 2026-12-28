@@ -518,15 +518,15 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
                 </div>
               </div>
             </div>
-            <div className="tiktok-tool-rail">
-              <button type="button" className={editorTool==='trim'?'active':''} onClick={()=>setEditorTool('trim')}><span>✂</span><small>Trim</small></button>
-              <button type="button" className={editorTool==='text'?'active':''} onClick={()=>setEditorTool('text')}><span>T</span><small>Text</small></button>
-              <button type="button" className={editorTool==='filters'?'active':''} onClick={()=>setEditorTool('filters')}><span>◐</span><small>Filters</small></button>
-              <button type="button" className={editorTool==='speed'?'active':''} onClick={()=>setEditorTool('speed')}><span>↗</span><small>Speed</small></button>
-              <button type="button" className={editorTool==='crop'?'active':''} onClick={()=>setEditorTool('crop')}><span>▣</span><small>Crop</small></button>
-              <button type="button" className={editorTool==='sound'?'active':''} onClick={()=>setEditorTool('sound')}><span>♫</span><small>Sound</small></button>
-              <button type="button" className={editorTool==='captions'?'active':''} onClick={()=>setEditorTool('captions')}><span>CC</span><small>Auto captions</small></button>
-              <button type="button" className={editorTool==='transform'?'active':''} onClick={()=>setEditorTool('transform')}><span>⤾</span><small>Transform</small></button>
+            <div className="tiktok-tool-rail" aria-label="Video editing tools">
+              <button type="button" title="Trim and split" className={editorTool==='trim'?'active':''} onClick={()=>setEditorTool('trim')}><span>✂</span><small>Trim</small></button>
+              <button type="button" title="Add text" className={editorTool==='text'?'active':''} onClick={()=>setEditorTool('text')}><span>T</span><small>Text</small></button>
+              <button type="button" title="Automatic captions" className={editorTool==='captions'?'active':''} onClick={()=>setEditorTool('captions')}><span>CC</span><small>Captions</small></button>
+              <button type="button" title="Audio and music" className={editorTool==='sound'?'active':''} onClick={()=>setEditorTool('sound')}><span>♫</span><small>Audio</small></button>
+              <button type="button" title="Color filters" className={editorTool==='filters'?'active':''} onClick={()=>setEditorTool('filters')}><span>◐</span><small>Filters</small></button>
+              <button type="button" title="Playback speed" className={editorTool==='speed'?'active':''} onClick={()=>setEditorTool('speed')}><span>↗</span><small>Speed</small></button>
+              <button type="button" title="Crop and fit" className={editorTool==='crop'?'active':''} onClick={()=>setEditorTool('crop')}><span>▣</span><small>Crop</small></button>
+              <button type="button" title="Rotate and mirror" className={editorTool==='transform'?'active':''} onClick={()=>setEditorTool('transform')}><span>⤾</span><small>Adjust</small></button>
             </div>
           </div>}
       {videoFile&&<div className="tiktok-tool-panel">
