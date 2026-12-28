@@ -241,7 +241,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
     const ctx=canvas.getContext('2d');
     if(!ctx)throw new Error('Could not start the video editor on this device.');
-    let sourceStream=null,outputStream=null,musicStream=null,musicElement=null,raf=0,exportTimer=null;
+    let sourceStream=null,outputStream=null,musicStream=null,musicElement=null,audioContext=null,audioDestination=null,videoAudioSource=null,videoGain=null,musicAudioSource=null,musicGain=null,raf=0,exportTimer=null;
     const sourceUrls=[];
     const waitForMetadata=()=>new Promise((resolve,reject)=>{
       if(video.readyState>=1&&video.videoWidth){resolve();return;}
@@ -274,15 +274,30 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
       const mimeType=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
       if(!mimeType)throw new Error('This browser cannot encode the edited video. Try the latest Chrome.');
       outputStream=canvas.captureStream(30);
-      const capture=video.captureStream||video.mozCaptureStream;
-      if(capture){sourceStream=capture.call(video);sourceStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));}
+      const AudioContextCtor=window.AudioContext||window.webkitAudioContext;
+      if(AudioContextCtor){
+        audioContext=new AudioContextCtor();audioDestination=audioContext.createMediaStreamDestination();
+        videoAudioSource=audioContext.createMediaElementSource(video);videoGain=audioContext.createGain();videoGain.gain.value=videoVolume;
+        videoAudioSource.connect(videoGain);videoGain.connect(audioDestination);
+        audioDestination.stream.getAudioTracks().forEach(track=>outputStream.addTrack(track));
+        video.muted=false;video.volume=1;await audioContext.resume();
+      }else{
+        if(sources.length>1)throw new Error('This browser cannot safely mix audio across multiple clips. Try the latest Chrome on Android.');
+        const capture=video.captureStream||video.mozCaptureStream;
+        if(capture){sourceStream=capture.call(video);sourceStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));}
+      }
       if(musicFile){
         const musicUrl=URL.createObjectURL(musicFile);
         musicElement=new Audio(musicUrl);musicElement.loop=true;musicElement.volume=musicVolume;musicElement.preload='auto';
         await new Promise((resolve,reject)=>{musicElement.oncanplaythrough=resolve;musicElement.onerror=()=>reject(new Error('Could not load the selected music track.'));musicElement.load();});
-        const audioCapture=musicElement.captureStream||musicElement.mozCaptureStream;
-        if(!audioCapture)throw new Error('Music track export is not supported in this browser.');
-        musicStream=audioCapture.call(musicElement);musicStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));
+        if(audioContext&&audioDestination){
+          musicAudioSource=audioContext.createMediaElementSource(musicElement);musicGain=audioContext.createGain();musicGain.gain.value=musicVolume;
+          musicAudioSource.connect(musicGain);musicGain.connect(audioDestination);musicElement.volume=1;
+        }else{
+          const audioCapture=musicElement.captureStream||musicElement.mozCaptureStream;
+          if(!audioCapture)throw new Error('Music track export is not supported in this browser.');
+          musicStream=audioCapture.call(musicElement);musicStream.getAudioTracks().forEach(track=>outputStream.addTrack(track));
+        }
         musicElement.currentTime=0;
       }
       const recorder=new MediaRecorder(outputStream,{mimeType});const chunks=[];
@@ -339,6 +354,7 @@ function ReelsView({session,onMessage,onRequireAuth,createRequest=0}) {
     } finally {
       clearTimeout(exportTimer);cancelAnimationFrame(raf);video.pause();musicElement?.pause();
       sourceStream?.getTracks().forEach(track=>track.stop());musicStream?.getTracks().forEach(track=>track.stop());outputStream?.getTracks().forEach(track=>track.stop());
+      try{await audioContext?.close();}catch(error){}
       if(musicElement?.src)URL.revokeObjectURL(musicElement.src);
       sourceUrls.forEach(url=>URL.revokeObjectURL(url));
       video.removeAttribute('src');video.load();
