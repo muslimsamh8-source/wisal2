@@ -354,3 +354,42 @@ input,textarea{direction:auto;text-align:start}
   .mobile-nav button svg{width:22px;height:22px}
   .mobile-nav button small{font-size:9px}
 }
+
+
+/* Final Messages palette override: loaded after the base stylesheet */
+.messages-persistent-host .wa-layout{background:#203D5E!important;border-color:#294B70!important;box-shadow:0 14px 38px rgba(8,24,45,.22)}
+.messages-persistent-host .wa-sidebar{background:#294866!important;border-right-color:#203D5E!important}
+.messages-persistent-host .wa-sidebar-head,.messages-persistent-host .wa-chat-head{background:#193653!important;border-color:#345574!important}
+.messages-persistent-host .wa-sidebar-head h2,.messages-persistent-host .wa-chat-head b{color:#F7FAFF!important}
+.messages-persistent-host .wa-kicker{color:#9FC5EC!important}
+.messages-persistent-host .wa-new-chat,.messages-persistent-host .wa-call-actions button,.messages-persistent-host .wa-call-person-icon{background:#315F91!important;border-color:#477BAE!important;color:#F8FBFF!important}
+.messages-persistent-host .wa-list-tabs{background:#1E3A59!important;border-color:#365777!important}
+.messages-persistent-host .wa-list-tabs button{color:#B8CBE0!important}
+.messages-persistent-host .wa-list-tabs button.active{background:#3979B8!important;color:#fff!important}
+.messages-persistent-host .wa-list-tabs button:not(.active) span{background:#355D83!important;color:#E7F1FC!important}
+.messages-persistent-host .wa-search,.messages-persistent-host .wa-compose input{background:#203D5B!important;border-color:#42617F!important;color:#F5F8FC!important}
+.messages-persistent-host .wa-search input::placeholder,.messages-persistent-host .wa-compose input::placeholder{color:#A9BED4!important}
+.messages-persistent-host .wa-chat-list{background:#294866!important}
+.messages-persistent-host .wa-chat-row{background:#294866!important;color:#F5F8FC!important;border-bottom:1px solid rgba(177,204,231,.09)!important;border-radius:0!important}
+.messages-persistent-host .wa-chat-row:hover{background:#315574!important}
+.messages-persistent-host .wa-chat-row.active{background:#3979B8!important;box-shadow:inset 4px 0 0 #9CCBFA!important}
+.messages-persistent-host .wa-chat-info b{color:#F7FAFF!important}
+.messages-persistent-host .wa-chat-info small,.messages-persistent-host .wa-chat-row>time{color:#B6C9DD!important}
+.messages-persistent-host .wa-people{background:#203D5B!important;border-color:#42617F!important;color:#F4F8FD!important}
+.messages-persistent-host .wa-people>b{color:#B9D9F8!important}
+.messages-persistent-host .wa-people>button{color:#F5F8FC!important}
+.messages-persistent-host .wa-people>button:hover{background:#315574!important}
+.messages-persistent-host .wa-chat-pane,.messages-persistent-host .wa-message-area{background:#203D5E!important}
+.messages-persistent-host .wa-chat-head small,.messages-persistent-host .wa-back{color:#D9EBFC!important}
+.messages-persistent-host .wa-message{background:#315574!important;border-color:#416889!important;color:#F5F8FC!important}
+.messages-persistent-host .wa-message.mine{background:#3979B8!important;border-color:#5595CF!important;color:#fff!important}
+.messages-persistent-host .wa-message time{color:#D1E2F2!important}
+.messages-persistent-host .wa-compose{background:#193653!important;border-top-color:#345574!important}
+.messages-persistent-host .wa-compose button,.messages-persistent-host .wa-welcome button{background:#3979B8!important;color:#fff!important}
+.messages-persistent-host .wa-welcome{background:#203D5E!important;color:#F5F8FC!important}
+.messages-persistent-host .wa-welcome h2{color:#F7FAFF!important}
+.messages-persistent-host .wa-welcome p,.messages-persistent-host .wa-list-empty,.messages-persistent-host .wa-first-message{color:#C0D1E2!important}
+.messages-persistent-host .wa-welcome-mark{background:#315F91!important;color:#F7FAFF!important}
+.messages-persistent-host .wisal-call-panel{background:#193653!important;color:#F7FAFF!important;border-color:#345574!important}
+.messages-persistent-host .wisal-call-panel>span{color:#C0D1E2!important}
+.messages-persistent-host .wisal-call-controls button:not(.decline):not(.accept){background:#315F91!important;color:#fff!important;border-color:#477BAE!important}
