@@ -1029,3 +1029,28 @@ a{color:#9CCBFA}
   cursor:not-allowed;
   opacity:.55;
 }
+
+
+/* Keyboard accessibility: provide a visible-on-focus route past repeated navigation. */
+.app-shell .skip-to-content{
+  position:fixed;
+  z-index:10000;
+  top:12px;
+  left:12px;
+  transform:translateY(-160%);
+  padding:10px 14px;
+  border:2px solid #9CCBFA;
+  border-radius:7px;
+  background:#193653;
+  color:#F7FAFF;
+  font-weight:700;
+  text-decoration:none;
+  box-shadow:0 4px 16px rgba(0,0,0,.28);
+}
+.app-shell .skip-to-content:focus,
+.app-shell .skip-to-content:focus-visible{
+  transform:translateY(0);
+  outline:3px solid #9CCBFA;
+  outline-offset:3px;
+}
+.app-shell #main-content:focus{outline:none;}
