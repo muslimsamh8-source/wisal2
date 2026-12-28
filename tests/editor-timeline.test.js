@@ -105,3 +105,19 @@ test('shows sticker overlays only on their assigned clip and active time range',
   assert.equal(isOverlayVisible(sticker, 'clip-b', 2), false);
   assert.equal(isOverlayVisible(sticker, 'clip-a', 3.1), false);
 });
+
+
+import { getAudioFadeGain } from '../src/editorTimeline.js';
+
+test('calculates audio fade-in and fade-out envelopes', () => {
+  assert.equal(getAudioFadeGain(0, 10, 2, 2, 0.8), 0);
+  assert.equal(getAudioFadeGain(1, 10, 2, 2, 0.8), 0.4);
+  assert.equal(getAudioFadeGain(5, 10, 2, 2, 0.8), 0.8);
+  assert.equal(getAudioFadeGain(9, 10, 2, 2, 0.8), 0.4);
+  assert.equal(getAudioFadeGain(10, 10, 2, 2, 0.8), 0);
+});
+
+test('uses constant gain when fades are disabled and handles invalid input safely', () => {
+  assert.equal(getAudioFadeGain(4, 10, 0, 0, 0.6), 0.6);
+  assert.equal(getAudioFadeGain(4, 0, 1, 1, 0.6), 0);
+});
